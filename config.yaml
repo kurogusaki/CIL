@@ -1,0 +1,42 @@
+app:
+  host: "127.0.0.1"
+  port: 8000
+
+llm:
+  active_provider: "openai"
+  fallback_provider: "gemini"
+  monthly_request_limit: 100
+
+  providers:
+    openai:
+      base_url: "https://api.openai.com/v1"
+      api_key_env: "OPENAI_API_KEY"
+      model: "gpt-5-mini"
+    gemini:
+      base_url: "https://generativelanguage.googleapis.com/v1beta/openai"
+      api_key_env: "GEMINI_API_KEY"
+      model: "gemini-2.5-flash"
+    groq:
+      base_url: "https://api.groq.com/openai/v1"
+      api_key_env: "GROQ_API_KEY"
+      model: "llama-3.3-70b-versatile"
+    ollama:
+      base_url: "http://127.0.0.1:11434/v1"
+      api_key_env: ""
+      model: "qwen3:4b"
+
+cv:
+  default_emphasis: "Software Engineering"
+  roles:
+    - "Software Engineering"
+    - "Cybersecurity"
+    - "Other CSEN"
+  master_source: "data/base_cv/cv.tex"
+  project_catalog: "data/base_cv/projects.json"
+  versions_dir: "data/cv_versions"
+  minimum_swap_improvement: 1
+
+linkedin:
+  tone: "natural, personal and specific"
+  language: "English"
+  max_emojis: 1
