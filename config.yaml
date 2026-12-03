@@ -1,0 +1,41 @@
+app:
+  name: Career Showcase Assistant
+  host: 127.0.0.1
+  port: 3001
+
+targets:
+  roles:
+    - Software Engineering
+    - Cybersecurity
+  locations:
+    - Egypt
+    - UAE
+    - Remote
+
+linkedin:
+  language: English
+  tone: natural, personal, specific
+  max_emojis: 1
+
+llm:
+  monthly_request_limit: 100
+  active_provider: openai
+  providers:
+    openai:
+      baseUrl: https://api.openai.com/v1
+      model: gpt-6.1-terra
+      envKey: OPENAI_API_KEY
+    gemini:
+      baseUrl: https://generativelanguage.googleapis.com/v1beta/openai
+      model: gemini-2.5-flash
+      envKey: GEMINI_API_KEY
+    groq:
+      baseUrl: https://api.groq.com/openai/v1
+      model: llama-3.3-70b-versatile
+      envKey: GROQ_API_KEY
+    anthropic:
+      baseUrl: https://api.anthropic.com/v1
+      model: claude-3-5-haiku-latest
+      envKey: ANTHROPIC_API_KEY
+      enabled: false
+

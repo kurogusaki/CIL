@@ -1,0 +1,28 @@
+{
+  "name": "career-showcase-assistant",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "client"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n server,client -c cyan,magenta \"npm run server:dev\" \"npm run client:dev\"",
+    "server": "node server/index.js",
+    "server:dev": "node --watch server/index.js",
+    "client:dev": "npm run dev --workspace client",
+    "build": "npm run build --workspace client",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "dotenv": "^17.2.3",
+    "express": "^5.1.0",
+    "mongoose": "^8.19.3",
+    "yaml": "^2.8.1"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1",
+    "supertest": "^7.1.4"
+  }
+}
+
