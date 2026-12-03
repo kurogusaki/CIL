@@ -1,3 +1,0 @@
-# Small dependencies for configuration and local PDF export.
-PyYAML>=6.0,<7
-reportlab>=4.4,<5
