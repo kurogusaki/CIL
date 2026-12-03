@@ -206,7 +206,12 @@ class CVRouteTests(unittest.TestCase):
             page = response.read()
         self.assertIn(b"Cybersecurity", page)
         self.assertIn(b"Secure Demo", page)
-        self.assertIn(b"Current CV preview", page)
+        self.assertIn(b"Career Buddy", page)
+        self.assertIn(b'class="buddy" aria-hidden="true"', page)
+        self.assertIn(b'aria-current="page">CV</a>', page)
+        self.assertIn(b"<details class=\"card\">", page)
+        self.assertIn(b"Show full CV preview", page)
+        self.assertNotIn(b"<details class=\"card\" open>", page)
 
         with self._post_form(
             "/cv/proposals/generate",
@@ -214,6 +219,12 @@ class CVRouteTests(unittest.TestCase):
         ) as response:
             self.assertIn(b"Proposed swap", response.read())
         proposal = self.database.list_cv_proposals("Cybersecurity", "pending")[0]
+        with urlopen(f"{self.base_url}/") as response:
+            queue_page = response.read()
+        self.assertIn(b'aria-current="page">Review Queue</a>', queue_page)
+        self.assertIn(b"Nothing is published or changed without your approval.", queue_page)
+        self.assertIn(b"Review, edit, approve, or reject", queue_page)
+        self.assertIn(f"#proposal-{proposal['id']}".encode("ascii"), queue_page)
 
         with self._post_form(
             f"/cv/proposals/{proposal['id']}",

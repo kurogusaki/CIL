@@ -1,0 +1,123 @@
+%-------------------------
+% ATS-Optimized Resume in Latex
+%-------------------------
+
+\documentclass[letterpaper,11pt]{article}
+
+\usepackage[empty]{fullpage}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fancyhdr}
+\usepackage{tabularx}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0pt}
+
+% Margins
+\addtolength{\oddsidemargin}{-0.5in}
+\addtolength{\evensidemargin}{-0.5in}
+\addtolength{\textwidth}{1in}
+\addtolength{\topmargin}{-.7in}
+\addtolength{\textheight}{1.4in}
+
+\raggedbottom
+\raggedright
+
+% Sections
+\titleformat{\section}{\scshape\large}{}{0em}{}[\titlerule]
+
+% Custom commands
+\newcommand{\resumeItem}[1]{\item #1}
+
+\newcommand{\resumeSubheading}[4]{
+\begin{tabular*}{\textwidth}{l@{\extracolsep{\fill}}r}
+\textbf{#1} & #2 \\
+\textit{#3} & \textit{#4} \\
+\end{tabular*}
+}
+
+\begin{document}
+
+%----------HEADING----------
+\begin{center}
+    {\Huge \textbf{Yahia A. Fawzallah}} \\ \vspace{6pt}
+    \href{mailto:yahia11105@gmail.com}{yahia11105@gmail.com}
+    $|$ (+20) 1555882661
+    $|$ \href{https://linkedin.com/in/yahiaamr}{linkedin.com/in/yahiaamr}
+\end{center}
+
+%-----------SUMMARY-----------
+\section{Professional Summary}
+Computer Science and Engineering student at the German University in Cairo with strong foundations in software engineering, operating systems, data structures, databases, and object-oriented programming. Experienced in Java, Python, C/C++, SQL, and web development through academic and team-based projects. Skilled in Agile collaboration, backend development, process simulation, and building interactive software systems.
+
+%-----------EDUCATION-----------
+\section{Education}
+
+\resumeSubheading
+{German University in Cairo (GUC)}{Expected Summer 2028}
+{Bachelor of Engineering in Computer Science and Engineering}{Cairo, Egypt}
+
+\begin{itemize}[leftmargin=*]
+    \item Concentrations: Software Engineering and Cyber Security
+    \item Relevant Coursework: Data Structures \& Algorithms, Operating Systems, Databases, Software Engineering, Computer Architecture, Object-Oriented Programming
+\end{itemize}
+
+%-----------PROJECTS-----------
+\section{Projects}
+
+\begin{itemize}[leftmargin=*]
+
+\item \textbf{Operating System Process Scheduler Simulator} \hfill \textit{Java}
+\begin{itemize}
+\resumeItem{Developed a Java-based operating system simulator implementing process scheduling, memory management, and mutex synchronization concepts.}
+\resumeItem{Implemented CPU scheduling algorithms including Round Robin (RR), Highest Response Ratio Next (HRRN), and Multi-Level Feedback Queue (MLFQ).}
+\resumeItem{Designed Process Control Blocks (PCBs), ready/blocked queues, and dynamic process state transitions.}
+\resumeItem{Built an interactive GUI to visualize CPU scheduling, memory allocation, and real-time process execution.}
+\end{itemize}
+
+\item \textbf{Software Engineering Student Platform} \hfill \textit{Web Development}
+\begin{itemize}
+\resumeItem{Collaborated in a 5-member Agile development team to gather, refine, and implement user stories with a teaching assistant acting as the client.}
+\resumeItem{Contributed to frontend development of a web platform connecting students, instructors, and employers.}
+\resumeItem{Developed features enabling students to showcase portfolios, academic projects, and theses through personalized profiles.}
+\resumeItem{Implemented internship and opportunity posting features allowing employers to recruit and interact with students directly.}
+\resumeItem{Participated in sprint planning, requirements analysis, task decomposition, and collaborative system design discussions.}
+\end{itemize}
+
+\item \textbf{Smart Desk System} \hfill \textit{VHDL, FPGA}
+\begin{itemize}
+\resumeItem{Designed and implemented a smart desk system using VHDL on FPGA hardware.}
+\resumeItem{Integrated light intensity sensors to automatically adjust room brightness levels.}
+\resumeItem{Used proximity sensors to monitor desk occupancy and usage duration.}
+\resumeItem{Implemented automated drawer control with manual override functionality.}
+\end{itemize}
+
+\item \textbf{NAT-Type-2} \hfill \textit{EJS, JavaScript}
+\begin{itemize}
+\resumeItem{Contributed to the backend and frontend of certain pages, using javascript.}
+\end{itemize}
+
+\end{itemize}
+
+\section{Technical Skills}
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Programming Languages:} Java, Python, C/C++, SQL, JavaScript
+    \item \textbf{Web Technologies:} HTML, CSS, ExpressJS
+    \item \textbf{Concepts:} Object-Oriented Programming, Operating Systems, Data Structures, Algorithms, Databases, Software Engineering
+    \item \textbf{Tools \& Technologies:} Git, GitHub, FPGA, VHDL, SQL Server, Microsoft Access, SceneBuilder
+\end{itemize}
+
+%-----------LANGUAGES-----------
+\section{Languages}
+
+\begin{itemize}[leftmargin=*]
+    \item Arabic — Native
+    \item English — Fluent
+    \item German — B1 (Intermediate)
+\end{itemize}
+
+\end{document}

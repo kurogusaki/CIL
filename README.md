@@ -24,7 +24,7 @@ Local Windows dashboard for preparing CV updates and LinkedIn drafts while keepi
 - The CV page switches emphasis between Software Engineering, Cybersecurity, and Other CSEN.
 - Finalized projects receive transparent, deterministic keyword-fit scores against the active CV projects.
 - Finalizing a project scores it for all target roles and creates reviewable swap proposals where it scores better. Nothing changes until you approve.
-- The CV page shows the current full-text preview, active-project scores, pending proposals, and role-specific version history.
+- The CV page shows active-project scores, pending proposals, and role-specific version history; its full-text preview is collapsed until opened.
 - Proposed bullets are copied from your contribution/results answers and checked against project source material; unsupported edits block approval.
 - Each approved swap saves a dated LaTeX source, PDF, and unified diff. The approved base CV master is not overwritten.
 - No LaTeX compiler is installed by default. PDF exports use ReportLab while preserving the LaTeX master/source.

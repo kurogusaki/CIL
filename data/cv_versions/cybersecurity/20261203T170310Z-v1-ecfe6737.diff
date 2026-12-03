@@ -1,0 +1,65 @@
+--- previous.tex
++++ 20261203T170310Z-v1-ecfe6737.tex
+@@ -70,47 +70,38 @@
+ 
+ \begin{itemize}[leftmargin=*]
+ 
+-% OS PROJECT
+ \item \textbf{Operating System Process Scheduler Simulator} \hfill \textit{Java}
+ \begin{itemize}
+-    \resumeItem{Developed a Java-based operating system simulator implementing process scheduling, memory management, and mutex synchronization concepts.}
+-    \resumeItem{Implemented CPU scheduling algorithms including Round Robin (RR), Highest Response Ratio Next (HRRN), and Multi-Level Feedback Queue (MLFQ).}
+-    \resumeItem{Designed Process Control Blocks (PCBs), ready/blocked queues, and dynamic process state transitions.}
+-    \resumeItem{Built an interactive GUI to visualize CPU scheduling, memory allocation, and real-time process execution.}
++\resumeItem{Developed a Java-based operating system simulator implementing process scheduling, memory management, and mutex synchronization concepts.}
++\resumeItem{Implemented CPU scheduling algorithms including Round Robin (RR), Highest Response Ratio Next (HRRN), and Multi-Level Feedback Queue (MLFQ).}
++\resumeItem{Designed Process Control Blocks (PCBs), ready/blocked queues, and dynamic process state transitions.}
++\resumeItem{Built an interactive GUI to visualize CPU scheduling, memory allocation, and real-time process execution.}
+ \end{itemize}
+ 
+-% SOFTWARE ENGINEERING PROJECT
+ \item \textbf{Software Engineering Student Platform} \hfill \textit{Web Development}
+ \begin{itemize}
+-    \resumeItem{Collaborated in a 5-member Agile development team to gather, refine, and implement user stories with a teaching assistant acting as the client.}
+-    \resumeItem{Contributed to frontend development of a web platform connecting students, instructors, and employers.}
+-    \resumeItem{Developed features enabling students to showcase portfolios, academic projects, and theses through personalized profiles.}
+-    \resumeItem{Implemented internship and opportunity posting features allowing employers to recruit and interact with students directly.}
+-    \resumeItem{Participated in sprint planning, requirements analysis, task decomposition, and collaborative system design discussions.}
++\resumeItem{Collaborated in a 5-member Agile development team to gather, refine, and implement user stories with a teaching assistant acting as the client.}
++\resumeItem{Contributed to frontend development of a web platform connecting students, instructors, and employers.}
++\resumeItem{Developed features enabling students to showcase portfolios, academic projects, and theses through personalized profiles.}
++\resumeItem{Implemented internship and opportunity posting features allowing employers to recruit and interact with students directly.}
++\resumeItem{Participated in sprint planning, requirements analysis, task decomposition, and collaborative system design discussions.}
+ \end{itemize}
+ 
+-% SMART DESK
+ \item \textbf{Smart Desk System} \hfill \textit{VHDL, FPGA}
+ \begin{itemize}
+-    \resumeItem{Designed and implemented a smart desk system using VHDL on FPGA hardware.}
+-    \resumeItem{Integrated light intensity sensors to automatically adjust room brightness levels.}
+-    \resumeItem{Used proximity sensors to monitor desk occupancy and usage duration.}
+-    \resumeItem{Implemented automated drawer control with manual override functionality.}
++\resumeItem{Designed and implemented a smart desk system using VHDL on FPGA hardware.}
++\resumeItem{Integrated light intensity sensors to automatically adjust room brightness levels.}
++\resumeItem{Used proximity sensors to monitor desk occupancy and usage duration.}
++\resumeItem{Implemented automated drawer control with manual override functionality.}
+ \end{itemize}
+ 
+-\newpage
+-% JACKAROO
+-\item \textbf{Jackaroo Game Development} \hfill \textit{Java, SceneBuilder, CSS}
++\item \textbf{NAT-Type-2} \hfill \textit{EJS, JavaScript}
+ \begin{itemize}
+-    \resumeItem{Collaborated in a team of 4 to develop a desktop board game application using Java.}
+-    \resumeItem{Implemented backend game logic using object-oriented programming principles and data structures.}
+-    \resumeItem{Contributed to GUI development and styling using SceneBuilder and CSS.}
+-    \resumeItem{Used GitHub for version control, issue tracking, and team collaboration.}
++\resumeItem{Contributed to the backend and frontend of certain pages, using javascript.}
+ \end{itemize}
+ 
+ \end{itemize}
+ 
+-%-----------TECHNICAL SKILLS-----------
+ \section{Technical Skills}
+ 
+ \begin{itemize}[leftmargin=*]

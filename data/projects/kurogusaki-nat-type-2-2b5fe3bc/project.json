@@ -1,6 +1,6 @@
 {
   "repository_url": "https://github.com/kurogusaki/NAT-Type-2",
-  "status": "needs_contribution",
+  "status": "finalized",
   "summary": {
     "full_name": "kurogusaki/NAT-Type-2",
     "name": "NAT-Type-2",
@@ -79,7 +79,18 @@
       "Initial commit"
     ]
   },
-  "contribution": {},
-  "updated_at": "2026-12-03T15:50:14.631211+00:00",
-  "finalized_at": null
+  "contribution": {
+    "role_contribution": "Contributed to the backend and frontend of certain pages, using javascript.",
+    "team_type": "team",
+    "results_metrics": "",
+    "tags": [
+      "web development",
+      "frontend",
+      "backend",
+      "javascript"
+    ],
+    "extra_media": []
+  },
+  "updated_at": "2026-12-03T16:46:44.138429+00:00",
+  "finalized_at": "2026-12-03T16:46:44.138429+00:00"
 }

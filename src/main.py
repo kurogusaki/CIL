@@ -52,41 +52,292 @@ LLM = OpenAICompatibleClient(
 )
 
 
-def page(title: str, body: str) -> bytes:
+def page(title: str, body: str, active_nav: str = "") -> bytes:
+    navigation = [
+        ("queue", "Review Queue", "/"),
+        ("projects", "Projects", "/projects"),
+        ("cv", "CV", "/cv"),
+        ("settings", "Settings", "/settings"),
+    ]
+    nav_links = []
+    for key, label, href in navigation:
+        current = ' aria-current="page"' if key == active_nav else ""
+        active_class = " is-active" if key == active_nav else ""
+        nav_links.append(
+            f'<a class="nav-link{active_class}" href="{href}"{current}>{label}</a>'
+        )
+
     document = f"""<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fff8ee">
   <title>{html.escape(title)}</title>
   <style>
-    body {{ margin: 0; font-family: Segoe UI, sans-serif; background: #f4f6f8; color: #17202a; }}
-    nav {{ display: flex; gap: 1rem; padding: 1rem 2rem; background: #18222f; }}
-    nav a {{ color: white; text-decoration: none; }}
-    main {{ max-width: 960px; margin: 2rem auto; padding: 0 1rem; }}
-    .card {{ background: white; border: 1px solid #d8dee4; border-radius: 8px; padding: 1rem; margin-bottom: 1rem; }}
-    .muted {{ color: #667085; }}
-    .error {{ color: #9b1c1c; background: #fff1f0; border: 1px solid #f3b4ae; }}
-    button {{ padding: .6rem .9rem; border: 0; border-radius: 5px; background: #2563eb; color: white; cursor: pointer; }}
-    input[type=text], textarea, select {{ box-sizing: border-box; width: 100%; padding: .65rem; margin: .35rem 0 1rem; border: 1px solid #b8c2cc; border-radius: 5px; }}
-    textarea {{ min-height: 100px; }}
-    pre {{ white-space: pre-wrap; overflow-wrap: anywhere; max-height: 420px; overflow: auto; }}
-    .tag {{ display: inline-block; padding: .2rem .55rem; margin: .15rem; border-radius: 12px; background: #e8eef8; }}
+    :root {{
+      color-scheme: light;
+      --ink: #342d43;
+      --muted: #746d7f;
+      --paper: #fff8ee;
+      --surface: #fffefd;
+      --line: #eadfce;
+      --coral: #f27b6b;
+      --coral-dark: #d65c53;
+      --sunshine: #ffd166;
+      --mint: #c4e7cf;
+      --lavender: #e6ddfa;
+      --link: #5a4ba0;
+      --shadow: 0 8px 22px rgba(66, 49, 49, .08);
+    }}
+    * {{ box-sizing: border-box; }}
+    body {{
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", "Trebuchet MS", sans-serif;
+      background:
+        radial-gradient(ellipse at 4% 2%, rgba(255, 209, 102, .23), transparent 25rem),
+        radial-gradient(ellipse at 96% 28%, rgba(230, 221, 250, .48), transparent 28rem),
+        var(--paper);
+      color: var(--ink);
+      line-height: 1.55;
+    }}
+    .site-header {{
+      background: rgba(255, 254, 253, .93);
+      border-bottom: 2px solid var(--line);
+      box-shadow: 0 3px 14px rgba(66, 49, 49, .05);
+    }}
+    .header-inner {{
+      max-width: 1080px;
+      min-height: 82px;
+      margin: 0 auto;
+      padding: .8rem 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.25rem;
+    }}
+    .brand {{
+      display: inline-flex;
+      align-items: center;
+      gap: .8rem;
+      color: var(--ink);
+      text-decoration: none;
+      flex: 0 0 auto;
+    }}
+    .brand-copy {{ display: grid; line-height: 1.2; }}
+    .brand-copy strong {{ font-size: 1rem; letter-spacing: .01em; }}
+    .brand-copy small {{ margin-top: .2rem; color: var(--muted); font-size: .75rem; }}
+    .buddy {{
+      position: relative;
+      width: 48px;
+      height: 43px;
+      display: grid;
+      place-items: center;
+      flex: 0 0 auto;
+      border: 2px solid var(--ink);
+      border-radius: 43% 43% 39% 39%;
+      background: var(--sunshine);
+      box-shadow: 3px 4px 0 var(--ink);
+    }}
+    .buddy::before, .buddy::after {{
+      content: "";
+      position: absolute;
+      top: 17px;
+      width: 10px;
+      height: 15px;
+      border: 2px solid var(--ink);
+      border-radius: 9px;
+      background: var(--coral);
+    }}
+    .buddy::before {{ left: -9px; transform: rotate(-24deg); }}
+    .buddy::after {{ right: -9px; transform: rotate(24deg); }}
+    .buddy-antenna {{
+      position: absolute;
+      top: -9px;
+      left: 21px;
+      width: 3px;
+      height: 9px;
+      border-radius: 3px;
+      background: var(--ink);
+    }}
+    .buddy-antenna::after {{
+      content: "";
+      position: absolute;
+      top: -5px;
+      left: -3px;
+      width: 8px;
+      height: 8px;
+      border: 2px solid var(--ink);
+      border-radius: 50%;
+      background: var(--coral);
+    }}
+    .buddy-eyes {{ display: flex; gap: 9px; margin-top: 1px; }}
+    .buddy-eyes i {{
+      width: 6px;
+      height: 8px;
+      display: block;
+      border-radius: 50%;
+      background: var(--ink);
+    }}
+    .buddy-smile {{
+      position: absolute;
+      left: 17px;
+      bottom: 8px;
+      width: 12px;
+      height: 6px;
+      border-bottom: 2px solid var(--ink);
+      border-radius: 0 0 12px 12px;
+    }}
+    .primary-nav {{ display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .45rem; }}
+    .nav-link {{
+      display: inline-flex;
+      align-items: center;
+      min-height: 42px;
+      padding: .5rem .85rem;
+      border: 2px solid transparent;
+      border-radius: 999px;
+      color: var(--ink);
+      font-size: .92rem;
+      font-weight: 650;
+      text-decoration: none;
+      transition: background-color .15s ease, transform .15s ease, border-color .15s ease;
+    }}
+    .nav-link:hover {{ background: #fff0e5; border-color: #f4c2b5; transform: translateY(-1px); }}
+    .nav-link.is-active {{ background: var(--lavender); border-color: #cbbce9; }}
+    main {{ max-width: 1080px; margin: 2rem auto 4rem; padding: 0 1.25rem; }}
+    h1, h2, h3 {{ color: var(--ink); line-height: 1.2; }}
+    h1 {{ font-size: clamp(1.7rem, 3vw, 2.25rem); margin: .25rem 0 1rem; }}
+    h2 {{ font-size: 1.25rem; }}
+    .card {{
+      position: relative;
+      background: var(--surface);
+      border: 2px solid var(--line);
+      border-radius: 19px;
+      padding: 1.15rem 1.25rem;
+      margin-bottom: 1rem;
+      box-shadow: var(--shadow);
+    }}
+    .muted {{ color: var(--muted); }}
+    .error {{
+      color: #852e37;
+      background: #fff0ed;
+      border-color: #f0aaa0;
+    }}
+    a {{ color: var(--link); text-underline-offset: 3px; }}
+    a:hover {{ color: var(--coral-dark); }}
+    a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visible,
+    textarea:focus-visible, select:focus-visible {{
+      outline: 3px solid #6c5eb0;
+      outline-offset: 3px;
+    }}
+    button {{
+      min-height: 42px;
+      padding: .6rem 1rem;
+      border: 2px solid var(--ink);
+      border-radius: 999px;
+      background: var(--coral);
+      color: #2f263b;
+      font: inherit;
+      font-weight: 700;
+      box-shadow: 0 3px 0 var(--ink);
+      cursor: pointer;
+      transition: transform .12s ease, box-shadow .12s ease, background-color .12s ease;
+    }}
+    button:hover {{ background: #ff9580; transform: translateY(-1px); box-shadow: 0 4px 0 var(--ink); }}
+    button:active {{ transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }}
+    button[name="action"][value="approve"] {{ background: var(--mint); }}
+    button[name="action"][value="approve"]:hover {{ background: #a9d8b8; }}
+    button[name="action"][value="save"] {{ background: var(--lavender); }}
+    button[name="action"][value="save"]:hover {{ background: #d5c7f1; }}
+    button[name="action"][value="reject"] {{ background: #ffe0d8; }}
+    button[name="action"][value="reject"]:hover {{ background: #ffc9bd; }}
+    input[type=text], textarea, select {{
+      width: 100%;
+      padding: .72rem .8rem;
+      margin: .35rem 0 1rem;
+      border: 2px solid #d8cfdf;
+      border-radius: 12px;
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+    }}
+    input[type=text]:focus, textarea:focus, select:focus {{ border-color: #8d7dc0; }}
+    textarea {{ min-height: 110px; resize: vertical; }}
+    label {{ display: block; font-weight: 650; }}
+    pre {{
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      max-height: 420px;
+      overflow: auto;
+      padding: 1rem;
+      border-radius: 12px;
+      background: #f8f4fc;
+    }}
+    .tag {{
+      display: inline-flex;
+      align-items: center;
+      min-height: 34px;
+      padding: .28rem .7rem;
+      margin: .15rem;
+      border: 1px solid #cbbce9;
+      border-radius: 999px;
+      background: var(--lavender);
+      color: var(--ink);
+      font-size: .88rem;
+      font-weight: 650;
+      text-decoration: none;
+    }}
+    a.tag:hover {{ background: #d6c9f1; border-color: #9e8acb; }}
     .split {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; }}
-    .cv-preview {{ background: white; border: 1px solid #d8dee4; border-radius: 8px; padding: 1.5rem; }}
-    .cv-preview h3 {{ border-bottom: 1px solid #98a2b3; padding-bottom: .25rem; }}
+    .cv-preview {{ padding: .5rem .25rem; }}
+    .cv-preview h3 {{ border-bottom: 2px solid var(--line); padding-bottom: .35rem; }}
     .cv-project {{ margin: .9rem 0 .25rem; }}
     .cv-bullet {{ margin-left: 1.25rem; }}
+    details.card {{ padding: .9rem 1.2rem; }}
+    details summary {{
+      width: fit-content;
+      padding: .35rem 0;
+      color: var(--link);
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }}
+    details[open] summary {{ margin-bottom: .8rem; }}
+    .site-footer {{ max-width: 1080px; margin: 0 auto 2rem; padding: 0 1.25rem; color: var(--muted); font-size: .82rem; }}
+    @media (max-width: 720px) {{
+      .header-inner {{ align-items: flex-start; flex-direction: column; }}
+      .primary-nav {{ justify-content: flex-start; width: 100%; }}
+      .nav-link {{ padding: .45rem .7rem; }}
+      main {{ margin-top: 1.25rem; }}
+    }}
+    @media (prefers-reduced-motion: reduce) {{
+      *, *::before, *::after {{ scroll-behavior: auto !important; transition-duration: .01ms !important; }}
+    }}
   </style>
 </head>
 <body>
-  <nav>
-    <a href="/">Review Queue</a>
-    <a href="/projects">Projects</a>
-    <a href="/cv">CV</a>
-    <a href="/settings">Settings</a>
-  </nav>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="/" aria-label="Career Buddy home">
+        <span class="buddy" aria-hidden="true">
+          <span class="buddy-antenna"></span>
+          <span class="buddy-eyes"><i></i><i></i></span>
+          <span class="buddy-smile"></span>
+        </span>
+        <span class="brand-copy">
+          <strong>Career Buddy</strong>
+          <small>Your projects, ready for their next step</small>
+        </span>
+      </a>
+      <nav class="primary-nav" aria-label="Main navigation">
+        {"".join(nav_links)}
+      </nav>
+    </div>
+  </header>
   <main>{body}</main>
+  <footer class="site-footer">A local workspace. Nothing is published or changed without your approval.</footer>
 </body>
 </html>"""
     return document.encode("utf-8")
@@ -163,7 +414,7 @@ def render_projects_page(error: str | None = None) -> bytes:
 <h2>Your projects</h2>
 {render_project_list()}
 """
-    return page("Projects", body)
+    return page("Projects", body, active_nav="projects")
 
 
 def render_project_detail(project: dict, error: str | None = None, notice: str | None = None) -> bytes:
@@ -255,7 +506,7 @@ def render_project_detail(project: dict, error: str | None = None, notice: str |
   </details>
 </div>
 """
-    return page(summary["full_name"], body)
+    return page(summary["full_name"], body, active_nav="projects")
 
 
 def render_cv_page(
@@ -314,7 +565,7 @@ def render_cv_page(
         bullet_text = "\n".join(proposal["draft_bullets"])
         proposal_cards.append(
             f"""
-<div class="card">
+<div class="card" id="proposal-{esc(proposal["id"])}">
   <h3>Proposed swap: {esc(replaced_title)} → {esc(candidate_title)}</h3>
   <p>{esc(proposal["reason"])}</p>
   <p><strong>Fit:</strong> {proposal["candidate_score"]}/100 vs {proposal["replaced_score"]}/100</p>
@@ -378,10 +629,12 @@ def render_cv_page(
   <p>Current master: <a href="/cv/source">view base LaTeX</a>. Role-specific swap proposals never change it.</p>
   <ul>{"".join(active_rows)}</ul>
 </div>
-<div class="cv-preview">
-  <h2>Current CV preview — {esc(role)}</h2>
-  {"".join(preview_lines)}
-</div>
+<details class="card">
+  <summary>Show full CV preview — {esc(role)}</summary>
+  <div class="cv-preview">
+    {"".join(preview_lines)}
+  </div>
+</details>
 <div class="card">
   <h2>Finalized candidate scores</h2>
   {"".join(candidate_rows)}
@@ -398,7 +651,44 @@ def render_cv_page(
   <ul>{history}</ul>
 </div>
 """
-    return page("CV", body)
+    return page("CV", body, active_nav="cv")
+
+
+def render_review_queue() -> bytes:
+    proposal_cards = []
+    for role in CV.roles:
+        for proposal in DATABASE.list_cv_proposals(role, status="pending"):
+            candidate = CV._project_entry(proposal["candidate_project_key"])
+            replaced = CV._project_entry(proposal["replaced_project_key"])
+            candidate_title = candidate["title"] if candidate else proposal["candidate_project_key"]
+            replaced_title = replaced["title"] if replaced else proposal["replaced_project_key"]
+            proposal_cards.append(
+                f"""
+<div class="card">
+  <p class="muted">{esc(role)} CV</p>
+  <h2>{esc(replaced_title)} → {esc(candidate_title)}</h2>
+  <p>{proposal["candidate_score"]}/100 vs {proposal["replaced_score"]}/100</p>
+  <p>{esc(proposal["reason"])}</p>
+  <a href="/cv?role={quote(role, safe="")}#proposal-{esc(proposal["id"])}">Review, edit, approve, or reject</a>
+</div>
+"""
+            )
+    if not proposal_cards:
+        proposal_cards.append(
+            '<div class="card"><p>No CV swaps are waiting for your decision.</p>'
+            '<p>After you finalize a project, any stronger role-fit swap will appear here. '
+            'Nothing changes until you approve it on the CV page.</p></div>'
+        )
+    body = f"""
+<h1>Review Queue</h1>
+<p>This is your approval inbox. Review each proposed CV swap before it changes a CV.</p>
+{"".join(proposal_cards)}
+<div class="card">
+  <h2>LinkedIn drafts</h2>
+  <p>LinkedIn drafting and review actions are not implemented yet; they are planned for Phase 4.</p>
+</div>
+"""
+    return page("Review Queue", body, active_nav="queue")
 
 
 class DashboardHandler(BaseHTTPRequestHandler):
@@ -438,8 +728,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         path = urlparse(self.path).path
         if path == "/":
-            body = "<h1>Review Queue</h1><div class=\"card\"><p>No pending CV proposals or LinkedIn drafts.</p></div>"
-            self.send_bytes(200, page("Career Showcase Assistant", body))
+            self.send_bytes(200, render_review_queue())
         elif path == "/projects":
             self.send_bytes(200, render_projects_page())
         elif path.startswith("/projects/"):
@@ -508,7 +797,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
   </form>
 </div>
 """
-            self.send_bytes(200, page("Settings", body))
+            self.send_bytes(200, page("Settings", body, active_nav="settings"))
         elif path == "/health":
             response = json.dumps({
                 "status": "ok",
