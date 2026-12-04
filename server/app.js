@@ -13,6 +13,8 @@ import { createProjectEventHub, sendSseStream } from "./events.js";
 import { startProjectPipeline } from "./services/projectPipeline.js";
 import { createAdminAuth } from "./services/adminAuth.js";
 import { createCvRouter } from "./routes/cv.js";
+import { createPostsRouter } from "./routes/posts.js";
+import LinkedInDraft from "./models/LinkedInDraft.js";
 
 class ProjectApiError extends Error {
   constructor(message, status = 400, code = "PROJECT_ERROR") {
@@ -136,6 +138,7 @@ export function createApp({
   configFilePath = path.resolve(process.cwd(), "config.yaml"),
   usageGuard,
   projectModel = Project,
+  draftModel = LinkedInDraft,
   githubReader = readGitHubRepository,
   chat = callChat,
   projectEvents = createProjectEventHub(),
@@ -644,7 +647,14 @@ export function createApp({
       next(error);
     }
   });
-  app.use("/api/cv", createCvRouter());
+  app.use("/api/cv", createCvRouter({ projectModel, config, usageGuard, chat }));
+  app.use("/api/posts", createPostsRouter({
+    config,
+    usageGuard,
+    chat,
+    projectModel,
+    draftModel
+  }));
   app.get("/api/events", (req, res) => {
     sendSseStream(req, res);
   });

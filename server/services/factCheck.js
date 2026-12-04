@@ -6,9 +6,22 @@ const TECH_TERMS = [
 
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-function sourceLines({ readme = "", commitMessages = [], contribution = {} }) {
+function sourceLines({
+  readme = "",
+  fileTree = [],
+  languages = {},
+  commitMessages = [],
+  contribution = {}
+}) {
   const lines = [];
   for (const line of String(readme).split(/\r?\n/)) lines.push({ kind: "README", text: line });
+  for (const entry of fileTree) {
+    const text = typeof entry === "string" ? entry : entry?.path;
+    if (text) lines.push({ kind: "file tree", text: String(text) });
+  }
+  for (const language of Object.keys(languages || {})) {
+    lines.push({ kind: "repository language", text: language });
+  }
   for (const message of commitMessages) lines.push({ kind: "commit", text: String(message) });
   for (const field of ["role", "details", "results"]) {
     for (const line of String(contribution[field] || "").split(/\r?\n/)) {

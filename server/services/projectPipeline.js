@@ -44,7 +44,7 @@ export function startProjectPipeline(projectId, { ProjectModel, eventHub }) {
       project.currentStep = 4;
       await savePipelineState(project, eventHub, {
         phase: "ready",
-        message: "Project finalized and saved. CV and post drafting will be available in their upcoming phases.",
+        message: "Project finalized and saved. You can now use it for CV and LinkedIn drafts.",
         completed: 3,
         total: 3
       });

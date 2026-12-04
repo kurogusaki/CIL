@@ -30,6 +30,11 @@ export default function Cv() {
   const [busy, setBusy] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [confirmation, setConfirmation] = useState(null);
+  const [rewriteTargetId, setRewriteTargetId] = useState("");
+  const [rewritePreview, setRewritePreview] = useState(null);
+  const [rewriteDraft, setRewriteDraft] = useState(null);
+  const [rewriteBulletsText, setRewriteBulletsText] = useState("");
+  const [rewriteFactCheck, setRewriteFactCheck] = useState(null);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
@@ -118,6 +123,55 @@ export default function Cv() {
     }
   };
 
+  const showRewritePreview = async (projectId) => {
+    setRewriteTargetId(projectId);
+    setRewritePreview(null);
+    setRewriteDraft(null);
+    setRewriteFactCheck(null);
+    setError("");
+    try {
+      setRewritePreview(await requestJson(`/api/cv/projects/${projectId}/rewrite-preview`));
+    } catch (previewError) {
+      setError(previewError.message);
+    }
+  };
+
+  const generateRewrite = async () => {
+    if (!rewritePreview) return;
+    const data = await call(`/api/cv/projects/${rewritePreview.projectId}/rewrite`, {
+      previewReviewed: true,
+      previewFingerprint: rewritePreview.fingerprint
+    });
+    if (data) {
+      setRewriteDraft(data);
+      setRewriteBulletsText(data.bullets.join("\n"));
+      setRewriteFactCheck(data.factCheck);
+    }
+  };
+
+  const checkRewrite = async () => {
+    if (!rewritePreview) return;
+    const bullets = rewriteBulletsText.split(/\r?\n/).map((bullet) => bullet.trim()).filter(Boolean);
+    const data = await call(`/api/cv/projects/${rewritePreview.projectId}/rewrite/check`, { bullets });
+    if (data) setRewriteFactCheck(data.factCheck);
+  };
+
+  const applyRewrite = async () => {
+    if (!rewritePreview || !rewriteFactCheck?.ok) return;
+    const bullets = rewriteBulletsText.split(/\r?\n/).map((bullet) => bullet.trim()).filter(Boolean);
+    if (await call(`/api/cv/projects/${rewritePreview.projectId}/rewrite/apply`, {
+      bullets,
+      expectedBullets: rewritePreview.currentBullets,
+      reviewed: true
+    })) {
+      setRewriteTargetId("");
+      setRewritePreview(null);
+      setRewriteDraft(null);
+      setRewriteFactCheck(null);
+      load();
+    }
+  };
+
   const pending = proposals.filter((p) => p.status === "pending");
 
   return (
@@ -131,6 +185,10 @@ export default function Cv() {
           {downloadingPdf ? "Preparing PDF…" : "Download CV PDF"}
         </button>
       </div>
+      <details className="cv-pdf-preview">
+        <summary>Preview current CV</summary>
+        <iframe src="/api/cv/preview" title="Current CV PDF preview" />
+      </details>
 
       {error && <p className="inline-error" role="alert">{error}</p>}
 
@@ -143,6 +201,111 @@ export default function Cv() {
                 <details>
                   <summary><span className="score-pill">{p.score}</span> {p.name}</summary>
                   <Reasons reasons={p.reasons} />
+          <button
+            className="secondary-button"
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              if (rewriteTargetId === p.id) {
+                setRewriteTargetId("");
+                setRewritePreview(null);
+                setRewriteDraft(null);
+                setRewriteFactCheck(null);
+              } else {
+                void showRewritePreview(p.id);
+              }
+            }}
+          >
+            {rewriteTargetId === p.id ? "Close rewrite" : "Rewrite entry with AI"}
+          </button>
+          {rewriteTargetId === p.id && (
+            <div className="proposal-card cv-rewrite-panel">
+              <h3>Review AI input before rewriting</h3>
+              <p className="field-hint">Only the data shown below will be sent. Nothing is sent until you choose Rewrite with AI.</p>
+              {rewritePreview ? (
+                <>
+                  <pre className="cv-ai-input">{JSON.stringify(rewritePreview.messages, null, 2)}</pre>
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    disabled={busy}
+                    onClick={generateRewrite}
+                  >
+                    {busy ? "Rewriting…" : "Rewrite with AI"}
+                  </button>
+                </>
+              ) : <p>Loading the exact AI input…</p>}
+              {rewriteDraft && (
+                <div className="cv-rewrite-workspace">
+                  <div className="cv-rewrite-columns">
+                    <div>
+                      <h4>Current bullets</h4>
+                      <ul className="compact-list">
+                        {(rewritePreview.currentBullets || []).map((bullet, index) => <li key={index}>{bullet}</li>)}
+                      </ul>
+                    </div>
+                    <div>
+                      <h4>AI draft — edit before saving</h4>
+                      <textarea
+                        aria-label="Editable rewritten CV bullets, one per line"
+                        rows={Math.max(4, rewriteDraft.bullets.length + 1)}
+                        value={rewriteBulletsText}
+                        onChange={(event) => {
+                          setRewriteBulletsText(event.target.value);
+                          setRewriteFactCheck(null);
+                        }}
+                      />
+                      <div className="row">
+                        <button className="btn" type="button" disabled={busy} onClick={checkRewrite}>
+                          Check claims
+                        </button>
+                        <button
+                          className="primary-button"
+                          type="button"
+                          disabled={busy || !rewriteFactCheck?.ok}
+                          onClick={applyRewrite}
+                        >
+                          Save revised bullets to CV
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  <aside className="cv-rewrite-pdf">
+                    <h4>Current CV PDF</h4>
+                    <iframe src="/api/cv/preview" title={`Current CV PDF with ${rewritePreview.projectName}`} />
+                  </aside>
+                </div>
+              )}
+              {rewriteFactCheck && (
+                <div className={rewriteFactCheck.ok ? "fact-check-results" : "fact-check-results fact-check-warning"} aria-live="polite">
+                  <h4>
+                    {!rewriteFactCheck.ok
+                      ? "Review unsupported claims"
+                      : rewriteFactCheck.results.some((result) => result.status === "unchecked")
+                        ? "No detected claims were unsupported; some wording remains unchecked"
+                        : "Detected numbers and technologies are supported"}
+                  </h4>
+                  <ul className="compact-list">
+                    {rewriteFactCheck.results.map((result, index) => (
+                      <li key={index}>
+                        <strong>{result.status}</strong>: {result.bullet}
+                        {result.supported.map((item, evidenceIndex) => (
+                          <span className="fact-check-evidence" key={evidenceIndex}>
+                            {item.token} supported by {item.kind}: “{item.evidence}”
+                          </span>
+                        ))}
+                        {result.unsupported.length > 0 && (
+                          <span className="fact-check-evidence">
+                            Unsupported: {result.unsupported.join(", ")}
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
                 </details>
               </li>
             ))}

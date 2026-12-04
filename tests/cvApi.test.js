@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import express from "express";
 import supertest from "supertest";
-import { createCvRouter } from "../server/routes/cv.js";
+import { createCvRouter, projectToEntry } from "../server/routes/cv.js";
+import { loadConfig } from "../server/config.js";
 
 const PROJECT_ID = "0123456789abcdef01234567";
 
@@ -130,4 +131,133 @@ test("users can revert to a prior CV version and download the current CV as a PD
   ]) {
     assert.ok(pdfContent.toLowerCase().includes(section.toLowerCase()), `PDF should include ${section}`);
   }
+  const preview = await supertest(app).get("/api/cv/preview");
+  assert.equal(preview.status, 200);
+  assert.match(preview.headers["content-disposition"], /inline/);
+  assert.equal(preview.body.subarray(0, 5).toString(), "%PDF-");
+});
+
+test("CV rewrites preview privacy-safe input, enforce usage, fact-check, and save only after review", async () => {
+  const project = {
+    _id: PROJECT_ID,
+    status: "finalized",
+    aiContext: {
+      readme: false,
+      fileTree: false,
+      languages: true,
+      commitMessages: false,
+      contributionAnswers: true
+    },
+    repository: {
+      name: "demo",
+      fullName: "user/demo",
+      description: "Private description",
+      readme: "Private README",
+      languages: { JavaScript: 100 },
+      fileTree: [{ path: "private/source.js", type: "file" }],
+      commitMessages: ["Private commit"]
+    },
+    contribution: { role: "Developer", details: "Built a service.", results: "" },
+    tags: []
+  };
+  const entry = {
+    ...projectToEntry(project),
+    bullets: ["An existing CV bullet."]
+  };
+  const versions = [{ _id: "000000000000000000000001", label: "Initial", emphasis: "software", entries: [entry] }];
+  let reservations = 0;
+  let tokens = 0;
+  let providerCalls = 0;
+  const projectModel = { async findById(id) { return id === PROJECT_ID ? project : null; } };
+  const versionModel = {
+    find() {
+      return {
+        sort() { return this; },
+        limit() { return this; },
+        async lean() { return versions.slice(0, 1); }
+      };
+    },
+    async create(values) {
+      const version = { _id: String(versions.length + 1).padStart(24, "0"), ...values };
+      versions.unshift(version);
+      return version;
+    }
+  };
+  const app = express();
+  app.use(express.json());
+  app.use("/api/cv", createCvRouter({
+    projectModel,
+    proposalModel: {},
+    versionModel,
+    cvProfileProvider: async () => ({}),
+    config: loadConfig(),
+    usageGuard: {
+      async reserve() {
+        reservations += 1;
+        return { ok: true, status: { remaining: 9 } };
+      },
+      async addTokens(_provider, _model, count) { tokens += count; }
+    },
+    chat: async ({ messages }) => {
+      providerCalls += 1;
+      const prompt = JSON.parse(messages[1].content);
+      assert.equal(prompt.facts.readme, undefined);
+      assert.equal(prompt.facts.fileTree, undefined);
+      assert.deepEqual(prompt.facts.languages, { JavaScript: 100 });
+      return { content: JSON.stringify({ bullets: ["Used JavaScript."] }), usage: { total_tokens: 23 } };
+    }
+  }));
+
+  const preview = await supertest(app).get(`/api/cv/projects/${PROJECT_ID}/rewrite-preview`);
+  assert.equal(preview.status, 200);
+  const previewPrompt = JSON.parse(preview.body.messages[1].content);
+  assert.equal(previewPrompt.facts.readme, undefined);
+  assert.deepEqual(previewPrompt.facts.languages, { JavaScript: 100 });
+  assert.deepEqual(preview.body.currentBullets, ["An existing CV bullet."]);
+  assert.equal(providerCalls, 0);
+  assert.equal(reservations, 0);
+
+  project.repository.languages = { TypeScript: 100 };
+  const stalePreview = await supertest(app)
+    .post(`/api/cv/projects/${PROJECT_ID}/rewrite`)
+    .send({ previewReviewed: true, previewFingerprint: preview.body.fingerprint });
+  assert.equal(stalePreview.status, 409);
+  assert.equal(stalePreview.body.code, "STALE_PREVIEW");
+  assert.equal(reservations, 0);
+  project.repository.languages = { JavaScript: 100 };
+
+  const unreviewed = await supertest(app).post(`/api/cv/projects/${PROJECT_ID}/rewrite`).send({});
+  assert.equal(unreviewed.status, 400);
+  assert.equal(unreviewed.body.code, "PRIVACY_REVIEW_REQUIRED");
+
+  const rewritten = await supertest(app)
+    .post(`/api/cv/projects/${PROJECT_ID}/rewrite`)
+    .send({ previewReviewed: true, previewFingerprint: preview.body.fingerprint });
+  assert.equal(rewritten.status, 200);
+  assert.deepEqual(rewritten.body.bullets, ["Used JavaScript."]);
+  assert.equal(rewritten.body.factCheck.results[0].status, "supported");
+  assert.equal(tokens, 23);
+
+  const rejectedClaims = await supertest(app)
+    .post(`/api/cv/projects/${PROJECT_ID}/rewrite/apply`)
+    .send({
+      reviewed: true,
+      expectedBullets: preview.body.currentBullets,
+      bullets: ["Used Python."]
+    });
+  assert.equal(rejectedClaims.status, 409);
+  assert.equal(rejectedClaims.body.code, "UNSUPPORTED_CLAIMS");
+  assert.equal(versions.length, 1);
+
+  const applied = await supertest(app)
+    .post(`/api/cv/projects/${PROJECT_ID}/rewrite/apply`)
+    .send({
+      reviewed: true,
+      expectedBullets: preview.body.currentBullets,
+      bullets: ["Used JavaScript."]
+    });
+  assert.equal(applied.status, 200);
+  assert.equal(versions.length, 2);
+  assert.deepEqual(versions[0].entries[0].bullets, ["Used JavaScript."]);
+  assert.equal(versions[0].diffFromPrevious[0].text, `Updated bullets: ${entry.name}`);
 });

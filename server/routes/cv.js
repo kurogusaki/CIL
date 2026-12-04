@@ -1,4 +1,5 @@
 import express from "express";
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import mongoose from "mongoose";
 import PDFDocument from "pdfkit";
@@ -7,8 +8,12 @@ import Project from "../models/Project.js";
 import Proposal from "../models/Proposal.js";
 import CvVersion from "../models/CvVersion.js";
 import { BASE_CV_PROJECTS } from "../data/baseCv.js";
+import { getProviderConfig, LlmError } from "../services/llm.js";
+import { buildPrivacyPayload } from "../services/privacy.js";
+import { checkClaims } from "../services/factCheck.js";
 import { findCyberGap, proposeSwap, scoreEntry } from "../services/fitScore.js";
 import { diffLines } from "../services/diff.js";
+import { loadConfig } from "../config.js";
 
 class CvApiError extends Error {
   constructor(message, status = 400, code = "CV_ERROR") {
@@ -183,6 +188,84 @@ function buildCvPdf(profile, entries) {
   });
 }
 
+function contributionAnswers(project) {
+  const contribution = plain(project?.contribution) || {};
+  return {
+    role: contribution.role || "",
+    isTeam: contribution.isTeam || "",
+    details: contribution.details || "",
+    results: contribution.results || ""
+  };
+}
+
+function rewritePayload(entry, project) {
+  const repository = project?.repository || {};
+  return buildPrivacyPayload({
+    readme: [
+      repository.description ? `Repository description:\n${repository.description}` : "",
+      repository.readme || "",
+      !project && entry.text ? `CV project summary:\n${entry.text}` : ""
+    ].filter(Boolean).join("\n\n"),
+    fileTree: repository.fileTree || [],
+    languages: repository.languages || Object.fromEntries((entry.languages || []).map((name) => [name, 1])),
+    commitMessages: repository.commitMessages || [],
+    contributionAnswers: contributionAnswers(project),
+    include: project?.aiContext
+  });
+}
+
+function rewriteMessages(entry, payload) {
+  return [
+    {
+      role: "system",
+      content: "Rewrite CV project bullets using only supplied project facts and contribution answers. Preserve the user's actual role and ownership; do not infer personal actions from repository features. Never invent outcomes, metrics, technologies, or collaborators. Return only a JSON object with a bullets array of 1 to 8 concise strings, each under 500 characters."
+    },
+    {
+      role: "user",
+      content: JSON.stringify({
+        project: entry.name,
+        existingBullets: entry.bullets || [],
+        facts: payload
+      })
+    }
+  ];
+}
+
+function promptFingerprint(messages) {
+  return createHash("sha256").update(JSON.stringify(messages)).digest("hex");
+}
+
+function parseBullets(content) {
+  const unwrapped = String(content || "").trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/, "");
+  let parsed;
+  try {
+    parsed = JSON.parse(unwrapped);
+  } catch {
+    throw new CvApiError("The AI returned an unreadable CV rewrite. Please retry.", 502, "INVALID_AI_RESPONSE");
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) ||
+    !Array.isArray(parsed.bullets) || parsed.bullets.length < 1 || parsed.bullets.length > 8 ||
+    parsed.bullets.some((bullet) => typeof bullet !== "string" || !bullet.trim() || bullet.length > 500)) {
+    throw new CvApiError("The AI returned invalid CV bullets. Please retry.", 502, "INVALID_AI_RESPONSE");
+  }
+  return parsed.bullets.map((bullet) => bullet.trim());
+}
+
+function factCheckBullets(bullets, payload) {
+  return checkClaims({
+    bullets,
+    sources: {
+      readme: payload.readme,
+      fileTree: payload.fileTree,
+      languages: payload.languages,
+      commitMessages: payload.commitMessages,
+      contribution: payload.contributionAnswers
+    }
+  });
+}
+
 export function projectToEntry(project) {
   const repo = project.repository || {};
   const contribution = project.contribution || {};
@@ -205,7 +288,10 @@ export function createCvRouter({
   projectModel = Project,
   proposalModel = Proposal,
   versionModel = CvVersion,
-  cvProfileProvider = () => loadCvProfile()
+  cvProfileProvider = () => loadCvProfile(),
+  config = loadConfig(),
+  usageGuard,
+  chat
 } = {}) {
   const router = express.Router();
   const usingRealModels = projectModel === Project;
@@ -236,6 +322,16 @@ export function createCvRouter({
     return version ? version.entries : BASE_CV_PROJECTS;
   }
 
+  async function rewriteTarget(id) {
+    const entries = await currentEntries();
+    const entry = entries.find((candidate) => candidate.id === id);
+    if (!entry) throw new CvApiError("This project is not on the current CV.", 404, "CV_PROJECT_NOT_FOUND");
+    const project = mongoose.isValidObjectId(id)
+      ? plain(await projectModel.findById(id))
+      : null;
+    return { entries, entry, project, payload: rewritePayload(entry, project) };
+  }
+
   router.get("/base", async (req, res, next) => {
     try {
       const emphasis = emphasisOf(req.query.emphasis);
@@ -248,6 +344,117 @@ export function createCvRouter({
           return { id: entry.id, name: entry.name, score, reasons };
         })
       });
+    } catch (error) { next(error); }
+  });
+
+  router.get("/projects/:id/rewrite-preview", async (req, res, next) => {
+    try {
+      const { entry, payload } = await rewriteTarget(req.params.id);
+      const messages = rewriteMessages(entry, payload);
+      res.json({
+        projectId: entry.id,
+        projectName: entry.name,
+        currentBullets: entry.bullets || [],
+        messages,
+        fingerprint: promptFingerprint(messages)
+      });
+    } catch (error) { next(error); }
+  });
+
+  router.post("/projects/:id/rewrite", async (req, res, next) => {
+    try {
+      if (req.body?.previewReviewed !== true) {
+        throw new CvApiError("Review the exact AI input before rewriting this CV entry.", 400, "PRIVACY_REVIEW_REQUIRED");
+      }
+      if (!usageGuard) {
+        throw new LlmError("Usage guard is not initialized.", { status: 503, code: "DATABASE_UNAVAILABLE" });
+      }
+      if (!chat) {
+        throw new LlmError("The AI provider is not initialized.", { status: 503, code: "LLM_UNAVAILABLE" });
+      }
+      const { entry, payload } = await rewriteTarget(req.params.id);
+      const messages = rewriteMessages(entry, payload);
+      if (typeof req.body?.previewFingerprint !== "string" ||
+        req.body.previewFingerprint !== promptFingerprint(messages)) {
+        throw new CvApiError("The project data changed after preview. Review the updated AI input before rewriting.", 409, "STALE_PREVIEW");
+      }
+      const { active, provider } = getProviderConfig(config);
+      const reservation = await usageGuard.reserve(active, provider.model);
+      if (!reservation.ok) {
+        return res.status(429).json({
+          error: "Monthly request limit reached. CV rewriting is paused until next month.",
+          code: "MONTHLY_LIMIT",
+          usage: reservation.status
+        });
+      }
+      const result = await chat({
+        config,
+        temperature: 0.3,
+        maxTokens: 1100,
+        messages
+      });
+      await usageGuard.addTokens(active, provider.model, result.usage?.total_tokens || 0);
+      const bullets = parseBullets(result.content);
+      res.json({
+        projectId: entry.id,
+        bullets,
+        factCheck: factCheckBullets(bullets, payload),
+        usage: reservation.status
+      });
+    } catch (error) { next(error); }
+  });
+
+  router.post("/projects/:id/rewrite/check", async (req, res, next) => {
+    try {
+      const { payload } = await rewriteTarget(req.params.id);
+      const bullets = req.body?.bullets;
+      if (!Array.isArray(bullets) || bullets.length < 1 || bullets.length > 8 ||
+        bullets.some((bullet) => typeof bullet !== "string" || !bullet.trim() || bullet.length > 500)) {
+        throw new CvApiError("Provide 1 to 8 non-empty CV bullets, each no longer than 500 characters.");
+      }
+      res.json({ factCheck: factCheckBullets(bullets.map((bullet) => bullet.trim()), payload) });
+    } catch (error) { next(error); }
+  });
+
+  router.post("/projects/:id/rewrite/apply", async (req, res, next) => {
+    try {
+      if (req.body?.reviewed !== true) {
+        throw new CvApiError("Review the rewritten bullets before applying them.", 400, "REVIEW_REQUIRED");
+      }
+      const { entries, entry, payload } = await rewriteTarget(req.params.id);
+      if (!Array.isArray(req.body?.expectedBullets) ||
+        JSON.stringify(req.body.expectedBullets) !== JSON.stringify(entry.bullets || [])) {
+        throw new CvApiError("This CV entry changed after preview. Review the current entry and rewrite again.", 409, "STALE_CV_ENTRY");
+      }
+      const bullets = req.body?.bullets;
+      if (!Array.isArray(bullets) || bullets.length < 1 || bullets.length > 8 ||
+        bullets.some((bullet) => typeof bullet !== "string" || !bullet.trim() || bullet.length > 500)) {
+        throw new CvApiError("Provide 1 to 8 non-empty CV bullets, each no longer than 500 characters.");
+      }
+      const normalizedBullets = bullets.map((bullet) => bullet.trim());
+      const factCheck = factCheckBullets(normalizedBullets, payload);
+      if (!factCheck.ok) {
+        return res.status(409).json({
+          error: "Resolve unsupported numbers or technologies before saving these CV bullets.",
+          code: "UNSUPPORTED_CLAIMS",
+          factCheck
+        });
+      }
+      const next = entries.map((candidate) => candidate.id === entry.id
+        ? { ...candidate, bullets: normalizedBullets }
+        : candidate);
+      const previousVersion = await currentVersion();
+      const version = await versionModel.create({
+        label: `Revised bullets: ${entry.name}`,
+        emphasis: emphasisOf(previousVersion?.emphasis),
+        entries: next,
+        projectIds: next.map((candidate) => candidate.id),
+        diffFromPrevious: [
+          { type: "add", text: `Updated bullets: ${entry.name}` },
+          { type: "remove", text: `Previous bullets: ${entry.name}` }
+        ]
+      });
+      res.json({ version: plain(version), bullets: normalizedBullets, factCheck });
     } catch (error) { next(error); }
   });
 
@@ -278,6 +485,23 @@ export function createCvRouter({
       const pdf = await buildCvPdf(await cvProfileProvider(), completeEntries);
       res.setHeader("Content-Type", "application/pdf");
       res.setHeader("Content-Disposition", 'attachment; filename="career-cv.pdf"');
+      res.send(pdf);
+    } catch (error) { next(error); }
+  });
+
+  router.get("/preview", async (_req, res, next) => {
+    try {
+      const entries = await currentEntries();
+      const baseEntries = new Map(BASE_CV_PROJECTS.map((entry) => [entry.id, entry]));
+      const completeEntries = entries.map((entry) => ({
+        ...baseEntries.get(entry.id),
+        ...entry,
+        bullets: entry.bullets || baseEntries.get(entry.id)?.bullets,
+        pdfTechnologies: entry.pdfTechnologies || baseEntries.get(entry.id)?.pdfTechnologies
+      }));
+      const pdf = await buildCvPdf(await cvProfileProvider(), completeEntries);
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Content-Disposition", 'inline; filename="career-cv.pdf"');
       res.send(pdf);
     } catch (error) { next(error); }
   });
@@ -417,6 +641,13 @@ export function createCvRouter({
   router.use((error, _req, res, next) => {
     if (error instanceof CvApiError) {
       return res.status(error.status).json({ error: error.message, code: error.code });
+    }
+    if (error instanceof LlmError) {
+      return res.status(error.status).json({
+        error: error.message,
+        code: error.code,
+        retryable: error.retryable
+      });
     }
     next(error);
   });

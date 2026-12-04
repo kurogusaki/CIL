@@ -101,6 +101,18 @@ h4 { margin: 0 0 6px; }
 .version-change-removed { color: var(--bad); }
 .version-revert-button { padding: 4px 10px; border: 1px solid var(--glass-line); border-radius: 999px; background: var(--glass-strong); color: var(--ink); font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
 .version-revert-button:hover { border-color: var(--accent); }
+.cv-pdf-preview { margin: 0 0 20px; }
+.cv-pdf-preview iframe, .cv-rewrite-pdf iframe { display: block; width: 100%; min-height: 420px; border: 1px solid var(--glass-line); border-radius: 12px; background: var(--glass-strong); }
+.cv-pdf-preview[open] iframe { margin-top: 12px; }
+.cv-rewrite-panel { margin-bottom: 12px; }
+.cv-ai-input { max-height: 240px; margin: 12px 0; padding: 12px; border: 1px solid var(--glass-line); border-radius: 12px; background: var(--glass-strong); }
+.cv-rewrite-workspace { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(240px, 0.8fr); gap: 16px; margin-top: 16px; }
+.cv-rewrite-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.cv-rewrite-columns textarea { min-height: 140px; }
+.cv-rewrite-pdf { min-width: 0; }
+.fact-check-results { margin-top: 14px; padding: 12px; border: 1px solid var(--accent); border-radius: 12px; background: var(--glass-strong); }
+.fact-check-warning { border-color: var(--warn); }
+.fact-check-evidence { display: block; margin-left: 1em; color: var(--mid); font-size: 0.85rem; overflow-wrap: anywhere; }
 .block p { max-width: 64ch; margin-bottom: 12px; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 .row-between { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
@@ -202,6 +214,8 @@ summary { cursor: pointer; font-weight: 600; }
 @media (max-width: 700px) {
   main { padding: 20px 14px 64px; }
   .empty-state, .project-empty, .admin-login-card, .hero, .gap-note { grid-template-columns: 1fr; }
+  .cv-rewrite-workspace, .cv-rewrite-columns { grid-template-columns: 1fr; }
+  .cv-pdf-preview iframe, .cv-rewrite-pdf iframe { min-height: 300px; }
   .repo-title-row, .admin-heading, .section-heading { flex-direction: column; }
 }
 

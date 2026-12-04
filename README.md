@@ -17,7 +17,10 @@ See [PROGRESS.md](PROGRESS.md) for completed work and a resumable todo list.
 
 The GitHub reader fetches README, language statistics, file paths, commit messages, and media paths. It does not fetch source files. A read-only token is needed for private repositories.
 Settings lets you edit `config.yaml`; API keys stay in `.env`.
-The CV page downloads a formatted CV containing your profile, education, selected projects, skills, and languages, and lets you restore a prior saved version. Personal details live in the ignored `data/cv-profile.json` file and are not committed.
+The CV page downloads a formatted CV containing your profile, education, selected projects, skills, and languages, and lets you restore a prior saved version. Entries can be rewritten with AI after reviewing the exact privacy-filtered input; every generated bullet is fact-checked and must be reviewed before saving. Personal details live in the ignored `data/cv-profile.json` file and are not committed.
+The server also provides privacy-previewed LinkedIn draft generation, editing, media checklist, and history endpoints under `/api/posts`. The Posts page is still a placeholder; the drafting UI remains to be completed.
+
+Repository Copilot skills in `.github/skills/` describe the UI theme and backend conventions for future changes.
 
 ## First run
 
