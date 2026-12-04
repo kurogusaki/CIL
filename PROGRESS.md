@@ -1,64 +1,54 @@
-# Phase 1 Progress
+# Progress
 
 Last updated: 2026-12-04
 
-## Completed
+## Phase 1: Scaffold (code complete)
 
-- [x] Initial Windows and repository setup
+- [x] Windows and repository setup
 - [x] Express + React project scaffold
 - [x] MongoDB Atlas/local connection support
-- [x] OpenAI-compatible provider adapter
+- [x] OpenAI-compatible provider adapter (retry/backoff on 429)
 - [x] Privacy payload preview
-- [x] Monthly usage guard implementation
-- [x] Automated test run
-- [x] React production build
-- [x] API/health and secret-safety smoke check
+- [x] Monthly usage guard
+- [x] Automated tests: 10 passed (as of the last run before the Phase 2 redo)
+- [x] API health and secret-safety smoke check
 
-## Remaining
+Open items:
+- [ ] Verify `OPENAI_API_KEY` is the exact variable name in `.env` (status endpoint reported it unset)
+- [ ] Ask the key owner to set an account-level spending cap
+- [ ] Verify the model name in `config.yaml` against OpenAI's current model list
+- [ ] Run the real OpenAI test call (`POST /api/llm/test`)
 
-- Configure an Atlas or local `MONGODB_URI` in `.env`
-- Add the friend's `OPENAI_API_KEY` to `.env`
-- Ask the key owner to set an account-level spending cap
-- Run the real OpenAI test call
-- Start the full React + Express app locally
+## Phase 2: Design system (redone, 2026-12-04)
 
-## Verification
+Why: the first theme (red-primary, rounded) and the first Pip (looked like a chicken) were rejected, and the single page was split into one page per feature.
 
-- Automated tests: 10 passed
-- React production build: passed
-- Express health smoke test: passed at `127.0.0.1:3001`
-- Database: not configured yet
-- OpenAI: key not configured yet
-- Hardware: RTX 4060 Laptop GPU, 8188 MiB VRAM; optional Ollama 7B/8B Q4 candidate
+Changes:
+- [x] Theme replaced with **Brutalism**: monospace type, grayscale palette, one yellow accent, 3px hard borders, zero radius, hard offset shadows, default-style buttons. Light and dark modes kept.
+- [x] **Pip redesigned**: side-profile parrot built from hard-edged polygons: hooked beak, swept crest, long tail, two-tone wing, perched on a bar. Chicken cues removed (comb crest, short round beak, egg body).
+- [x] Pip states kept: idle (dozing, eyelid), reading_repo (magnifier), thinking, payload_preview, needs_correction, fact_check_warning (alert block), celebrating, error, offline. Every state also shows a text message.
+- [x] **Multi-page routing** with `react-router-dom`: `/` queue, `/projects`, `/cv`, `/posts`, `/settings`, `/admin`, 404.
+- [x] **Admin page** (`/admin`): API, database, LLM provider, GitHub token and monthly usage status, Pip state previewer, toast preview. Secrets are never shown.
+- [x] **Settings page** (`/settings`): theme switch and read-only targets from `config.yaml`.
+- [x] Shared `EmptyState`, `StatusCard`, `Toast` components and a `useStatus` hook.
+- [x] Reduced-motion support, skip link, visible focus states.
+- [ ] Not yet run here: `npm install` in `client/` (new dependency `react-router-dom`), `npm run build`, and a visual check in the browser.
+- [ ] Visual approval of the Brutalist theme and the new Pip.
 
-## Phase 2 Progress
+Files touched: `client/package.json`, `client/index.html`, `client/src/main.jsx`, `client/src/App.jsx`, `client/src/styles.css`, `client/src/useStatus.js`, `client/src/components/*` (Mascot rewritten, EmptyState added), `client/src/pages/*` (new).
 
-- [x] Red-primary light/dark theme tokens
-- [x] Responsive application shell
-- [x] Accessible Pip mascot component
-- [x] Pip states for idle, reading, thinking, warning, celebration, error, and offline
-- [x] Status cards and toast component
-- [x] Theme persistence
-- [x] Reduced-motion support
-- [x] React production build
-- [ ] Visual approval of the complete design
+## Remaining phases
 
-## Phase 2 Verification
+- [ ] **Phase 3: Projects.** GitHub reader, add-project flow, contribution form, Finalize stepper with SSE progress, "Pip repeats back", privacy preview panel.
+- [ ] **Phase 4: CV engine.** Master CV and PDF compile on Windows, fit scoring, swap proposals, rewrite, fact check, versions and diffs, side-by-side view, SE/Cyber switch, cybersecurity-gap flag.
+- [ ] **Phase 5: LinkedIn drafts.** Generator, media checklist, post preview, regenerate with feedback, tone control, draft history.
+- [ ] **Phase 6: Review queue actions.** Approve/Edit/Reject with Undo, keyboard shortcuts, Ctrl+K command palette.
+- [ ] **Phase 7: Onboarding and settings.** First-run wizard, editable settings, API key setup screen.
+- [ ] **Phase 8: Publisher adapter.** Typefully or Metricool, dry-run first, connected last.
+- [ ] **Phase 9: Polish.** Accessibility and responsive passes, error messages, README, start-up shortcut.
 
-- Automated tests: 10 passed
-- React production build: passed
-- MongoDB: connected in the local smoke check
-- GitHub token: recognized by the status endpoint
-- OpenAI key: not recognized by the server status endpoint; verify the exact `.env` variable name `OPENAI_API_KEY`
-
-## Remaining
-
-- Review Phase 2 visually at `http://127.0.0.1:5173`
-- Approve Pip poses, red-primary palette, and responsive layout
-- Configure or verify `OPENAI_API_KEY` if the status endpoint remains false
-- Begin Phase 3 only after visual approval
+Phase 3 starts only after visual approval of Phase 2.
 
 ## Stop/resume note
 
-The implementation is resumable. MongoDB and provider credentials are intentionally not created or committed.
-
+MongoDB and provider credentials are intentionally not created or committed.
