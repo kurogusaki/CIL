@@ -26,7 +26,7 @@ export function startProjectPipeline(projectId, { ProjectModel, eventHub }) {
 
       await savePipelineState(project, eventHub, {
         phase: "checking",
-        message: "Contribution details saved. Pip is checking the project summary.",
+        message: "Contribution details saved. Checking the project summary.",
         completed: 1,
         total: 3
       });

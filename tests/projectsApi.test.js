@@ -29,8 +29,11 @@ function fakeProjectModel() {
         async save() {
           records.set(ID, this);
         },
+        async deleteOne() {
+          records.delete(ID);
+        },
         toObject() {
-          const { save, toObject, ...document } = this;
+          const { save, deleteOne, toObject, ...document } = this;
           return structuredClone(document);
         }
       };
@@ -139,4 +142,64 @@ test("project API rejects invalid repository URL and incomplete finalization", a
   const result = await supertest(app).post(`/api/projects/${ID}/finalize`);
   assert.equal(result.status, 400);
   assert.equal(result.body.code, "CONTRIBUTION_INCOMPLETE");
+});
+
+test("AI contribution suggestions use approved context and can be edited before save", async () => {
+  const projectModel = fakeProjectModel();
+  await projectModel.create({
+    repoUrl: repository().htmlUrl,
+    repository: repository()
+  });
+  let prompt = "";
+  let tokenCount = 0;
+  const app = createApp({
+    config: loadConfig(),
+    projectModel,
+    usageGuard: {
+      async reserve() { return { ok: true, status: { remaining: 9 } }; },
+      async addTokens(_provider, _model, tokens) { tokenCount = tokens; }
+    },
+    chat: async ({ messages }) => {
+      prompt = messages.map((message) => message.content).join("\n");
+      return {
+        content: JSON.stringify({
+          role: "Backend developer",
+          details: "Built the API using JavaScript.",
+          results: ""
+        }),
+        usage: { total_tokens: 32 }
+      };
+    }
+  });
+
+  const generated = await supertest(app).post(`/api/projects/${ID}/generate-contribution`);
+  assert.equal(generated.status, 200);
+  assert.equal(generated.body.contribution.details, "Built the API using JavaScript.");
+  assert.match(prompt, /"readme":"Repository description/);
+  assert.equal(tokenCount, 32);
+
+  const edited = await supertest(app)
+    .put(`/api/projects/${ID}`)
+    .send({ contribution: { ...generated.body.contribution, details: "Edited by the user." } });
+  assert.equal(edited.status, 200);
+  assert.equal(edited.body.project.contribution.details, "Edited by the user.");
+});
+
+test("projects can be deleted, but not while finalization is running", async () => {
+  const projectModel = fakeProjectModel();
+  const app = createApp({ config: loadConfig(), projectModel });
+  await projectModel.create({
+    repoUrl: repository().htmlUrl,
+    repository: repository(),
+    status: "finalizing"
+  });
+
+  const blocked = await supertest(app).delete(`/api/projects/${ID}`);
+  assert.equal(blocked.status, 409);
+
+  const project = await projectModel.findById(ID);
+  project.status = "draft";
+  const deleted = await supertest(app).delete(`/api/projects/${ID}`);
+  assert.equal(deleted.status, 204);
+  assert.equal(await projectModel.findById(ID), null);
 });

@@ -46,14 +46,14 @@ test("successful OpenAI-compatible response is normalized", async () => {
         ok: true,
         status: 200,
         json: async () => ({
-          choices: [{ message: { content: "Hello from Pip." } }],
+          choices: [{ message: { content: "Hello from the provider." } }],
           usage: { total_tokens: 12 }
         })
       };
     }
   });
 
-  assert.equal(response.content, "Hello from Pip.");
+  assert.equal(response.content, "Hello from the provider.");
   assert.equal(response.usage.total_tokens, 12);
 });
 

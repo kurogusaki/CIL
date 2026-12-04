@@ -11,11 +11,12 @@ See [PROGRESS.md](PROGRESS.md) for completed work and a resumable todo list.
 1. Start the app with `npm run dev`.
 2. Open `http://127.0.0.1:5173`.
 3. Paste a GitHub repository URL in Projects.
-4. Review the repository summary, add your own contribution, and choose outputs.
-5. Inspect and edit the AI-context preview. Phase 3 does not send an AI request.
+4. Review the repository summary, draft an optional AI contribution, and edit it to match your work.
+5. Inspect the AI-context preview and choose outputs before finalizing.
 6. Mark the project finalized when the summary is accurate.
 
 The GitHub reader fetches README, language statistics, file paths, commit messages, and media paths. It does not fetch source files. A read-only token is needed for private repositories.
+Settings lets you edit `config.yaml`; API keys stay in `.env`.
 
 ## First run
 
@@ -33,12 +34,12 @@ If Atlas is unreachable at startup, the API remains available and retries the da
 
 ## Admin page
 
-The Pip welcome panel and API/database/provider/usage cards are under the password-protected Admin section. Set a unique `ADMIN_PASSWORD` with at least 16 characters in `.env`, then restart the app. The login uses an expiring 12-hour HttpOnly, SameSite cookie, revokes it on sign-out, and limits repeated failed attempts. Sessions are held in memory and reset on server restart. The password itself is never returned to the browser or stored in MongoDB.
+The API/database/provider/usage cards are under the password-protected Admin section. Set a unique `ADMIN_PASSWORD` with at least 16 characters in `.env`, then restart the app. The login uses an expiring 12-hour HttpOnly, SameSite cookie, revokes it on sign-out, and limits repeated failed attempts. Sessions are held in memory and reset on server restart. The password itself is never returned to the browser or stored in MongoDB.
 
 ## Safety
 
 - Secrets stay in `.env` and are never returned by API routes.
-- Cloud prompts are limited to README, file tree, languages, commit messages and contribution answers.
+- Optional AI contribution drafts use only the repository context enabled in the project’s privacy settings; source files are never sent.
 - The app does not publish or change approved CV content automatically.
 - Ask the key owner to set a spending cap on the friend's OpenAI account.
 

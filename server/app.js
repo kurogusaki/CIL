@@ -1,5 +1,8 @@
 import express from "express";
+import fs from "node:fs/promises";
 import mongoose from "mongoose";
+import path from "node:path";
+import YAML from "yaml";
 import { loadConfig } from "./config.js";
 import { callChat, getProviderConfig, LlmError } from "./services/llm.js";
 import { buildPrivacyPayload, previewPrivacyPayload } from "./services/privacy.js";
@@ -9,6 +12,7 @@ import { GitHubError, readGitHubRepository } from "./services/githubReader.js";
 import { createProjectEventHub, sendSseStream } from "./events.js";
 import { startProjectPipeline } from "./services/projectPipeline.js";
 import { createAdminAuth } from "./services/adminAuth.js";
+import { createCvRouter } from "./routes/cv.js";
 
 class ProjectApiError extends Error {
   constructor(message, status = 400, code = "PROJECT_ERROR") {
@@ -16,6 +20,14 @@ class ProjectApiError extends Error {
     this.name = "ProjectApiError";
     this.status = status;
     this.code = code;
+  }
+}
+
+class SettingsApiError extends Error {
+  constructor(message, status = 400) {
+    super(message);
+    this.name = "SettingsApiError";
+    this.status = status;
   }
 }
 
@@ -59,15 +71,73 @@ function cleanContribution(value, current = {}) {
   return updated;
 }
 
+function projectAiPayload(project) {
+  const contribution = project.contribution?.toObject?.() || project.contribution || {};
+  const repository = project.repository || {};
+  const readme = [
+    repository.description ? `Repository description:\n${repository.description}` : "",
+    repository.readme || ""
+  ].filter(Boolean).join("\n\n");
+  return buildPrivacyPayload({
+    readme,
+    fileTree: repository.fileTree || [],
+    languages: repository.languages || {},
+    commitMessages: repository.commitMessages || [],
+    contributionAnswers: {
+      role: contribution.role || "",
+      isTeam: contribution.isTeam || "",
+      details: contribution.details || "",
+      results: contribution.results || ""
+    },
+    include: project.aiContext
+  });
+}
+
+function validateConfig(config) {
+  if (!config || typeof config !== "object" || Array.isArray(config) ||
+    !config.app || !config.targets || !config.linkedin || !config.llm) {
+    throw new SettingsApiError("Config must define app, targets, linkedin, and llm sections.");
+  }
+  if (typeof config.app.host !== "string" || !config.app.host.trim() ||
+    !Number.isInteger(config.app.port) || config.app.port < 1 || config.app.port > 65535) {
+    throw new SettingsApiError("App host and port settings are invalid.");
+  }
+  if (!Array.isArray(config.targets.roles) || !Array.isArray(config.targets.locations) ||
+    [...config.targets.roles, ...config.targets.locations].some(
+      (value) => typeof value !== "string" || !value.trim()
+    )) {
+    throw new SettingsApiError("Target roles and locations must be lists of non-empty text.");
+  }
+  if (typeof config.linkedin.language !== "string" ||
+    typeof config.linkedin.tone !== "string" ||
+    !Number.isInteger(config.linkedin.max_emojis) || config.linkedin.max_emojis < 0) {
+    throw new SettingsApiError("LinkedIn language, tone, and max_emojis settings are invalid.");
+  }
+  if (!config.llm.providers || typeof config.llm.providers !== "object" ||
+    !config.llm.providers[config.llm.active_provider] ||
+    config.llm.providers[config.llm.active_provider].enabled === false ||
+    !Number.isInteger(config.llm.monthly_request_limit) || config.llm.monthly_request_limit < 1) {
+    throw new SettingsApiError("LLM provider and monthly request limit settings are invalid.");
+  }
+  for (const [name, provider] of Object.entries(config.llm.providers)) {
+    if (!provider || typeof provider.baseUrl !== "string" ||
+      typeof provider.model !== "string" || typeof provider.envKey !== "string") {
+      throw new SettingsApiError(`LLM provider "${name}" must define baseUrl, model, and envKey.`);
+    }
+  }
+}
+
 function plainDocument(document) {
   return document?.toObject ? document.toObject() : document;
 }
 
 export function createApp({
   config = loadConfig(),
+  configFilePath = path.resolve(process.cwd(), "config.yaml"),
   usageGuard,
   projectModel = Project,
   githubReader = readGitHubRepository,
+  chat = callChat,
   projectEvents = createProjectEventHub(),
   adminAuth = createAdminAuth()
 } = {}) {
@@ -148,6 +218,37 @@ export function createApp({
     });
   });
 
+  app.get("/api/config", async (_req, res, next) => {
+    try {
+      res.json({ content: await fs.readFile(configFilePath, "utf8") });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.put("/api/config", async (req, res, next) => {
+    try {
+      const content = req.body?.content;
+      if (typeof content !== "string" || content.length > 65_536) {
+        throw new SettingsApiError("Config must be text no larger than 64 KB.");
+      }
+      let updatedConfig;
+      try {
+        updatedConfig = YAML.parse(content);
+      } catch (error) {
+        throw new SettingsApiError(`Config YAML is invalid: ${error.message}`);
+      }
+      validateConfig(updatedConfig);
+      await fs.writeFile(configFilePath, content, "utf8");
+      for (const key of Object.keys(config)) delete config[key];
+      Object.assign(config, updatedConfig);
+      if (usageGuard) usageGuard.limit = updatedConfig.llm.monthly_request_limit;
+      res.json({ saved: true });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   app.post("/api/privacy/preview", (req, res) => {
     const payload = buildPrivacyPayload(req.body || {});
     res.json({ payload: previewPrivacyPayload(payload) });
@@ -183,7 +284,7 @@ export function createApp({
         currentStep: 1,
         pipeline: {
           phase: "review",
-          message: "Repository read. Review what Pip found.",
+          message: "Repository information loaded. Review the project details.",
           completed: 0,
           total: 3
         }
@@ -204,21 +305,82 @@ export function createApp({
       if (!project) {
         throw new ProjectApiError("Project not found.", 404, "PROJECT_NOT_FOUND");
       }
-      const contribution = project.contribution?.toObject?.() || project.contribution || {};
-      const payload = buildPrivacyPayload({
-        readme: project.repository.readme,
-        fileTree: project.repository.fileTree,
-        languages: project.repository.languages,
-        commitMessages: project.repository.commitMessages,
-        contributionAnswers: {
-          role: contribution.role || "",
-          isTeam: contribution.isTeam || "",
-          details: contribution.details || "",
-          results: contribution.results || ""
-        },
-        include: project.aiContext
-      });
+      const payload = projectAiPayload(plainDocument(project));
       res.json({ payload });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post("/api/projects/:id/generate-contribution", async (req, res, next) => {
+    if (requireDatabase(res)) return;
+    try {
+      if (!mongoose.isValidObjectId(req.params.id)) {
+        throw new ProjectApiError("Project not found.", 404, "PROJECT_NOT_FOUND");
+      }
+      const project = await projectModel.findById(req.params.id);
+      if (!project) {
+        throw new ProjectApiError("Project not found.", 404, "PROJECT_NOT_FOUND");
+      }
+      if (!["draft", "failed"].includes(project.status)) {
+        throw new ProjectApiError("Only draft projects can receive contribution suggestions.", 409, "PROJECT_LOCKED");
+      }
+      if (!usageGuard) {
+        throw new LlmError("Usage guard is not initialized.", {
+          status: 503,
+          code: "DATABASE_UNAVAILABLE"
+        });
+      }
+
+      const { active, provider } = getProviderConfig(config);
+      const reservation = await usageGuard.reserve(active, provider.model);
+      if (!reservation.ok) {
+        return res.status(429).json({
+          error: "Monthly request limit reached. Contribution suggestions are paused until next month.",
+          code: "MONTHLY_LIMIT",
+          usage: reservation.status
+        });
+      }
+
+      const payload = projectAiPayload(plainDocument(project));
+      const result = await chat({
+        config,
+        temperature: 0.2,
+        maxTokens: 1000,
+        messages: [
+          {
+            role: "system",
+            content: "Draft editable contribution suggestions for a CV using only supplied repository facts. Suggest a broad role based on the evidenced stack; prefix any inferred role with 'Suggested: '. For details, summarize evidenced project features as a starting point, and prefix wording about personal ownership with 'Draft to verify: ' unless the contribution answers establish it. Never invent features, metrics, results, or personal actions. Leave results empty unless the contribution answers state them. Return only a JSON object with string fields role, details, and results. The user will review and edit every suggestion."
+          },
+          {
+            role: "user",
+            content: `Project: ${project.repository?.fullName || project.repository?.name || "Untitled project"}\nRepository context:\n${JSON.stringify(payload)}`
+          }
+        ]
+      });
+      await usageGuard.addTokens(active, provider.model, result.usage?.total_tokens || 0);
+
+      let suggestion;
+      try {
+        const content = result.content.trim()
+          .replace(/^```(?:json)?\s*/i, "")
+          .replace(/\s*```$/, "");
+        suggestion = JSON.parse(content);
+      } catch {
+        throw new ProjectApiError("The AI returned an unreadable contribution draft. Please retry.", 502, "INVALID_AI_RESPONSE");
+      }
+      const fields = { role: 160, details: 4000, results: 2000 };
+      if (!suggestion || typeof suggestion !== "object" || Array.isArray(suggestion) ||
+        Object.entries(fields).some(([field, maximum]) =>
+          typeof suggestion[field] !== "string" || suggestion[field].length > maximum
+        )) {
+        throw new ProjectApiError("The AI returned an invalid contribution draft. Please retry.", 502, "INVALID_AI_RESPONSE");
+      }
+      res.json({
+        contribution: Object.fromEntries(
+          Object.keys(fields).map((field) => [field, suggestion[field].trim()])
+        )
+      });
     } catch (error) {
       next(error);
     }
@@ -330,6 +492,26 @@ export function createApp({
     }
   });
 
+  app.delete("/api/projects/:id", async (req, res, next) => {
+    if (requireDatabase(res)) return;
+    try {
+      if (!mongoose.isValidObjectId(req.params.id)) {
+        throw new ProjectApiError("Project not found.", 404, "PROJECT_NOT_FOUND");
+      }
+      const project = await projectModel.findById(req.params.id);
+      if (!project) {
+        throw new ProjectApiError("Project not found.", 404, "PROJECT_NOT_FOUND");
+      }
+      if (project.status === "finalizing") {
+        throw new ProjectApiError("Wait for finalization to finish before deleting this project.", 409, "PROJECT_LOCKED");
+      }
+      await project.deleteOne();
+      res.status(204).end();
+    } catch (error) {
+      next(error);
+    }
+  });
+
   app.post("/api/projects/:id/finalize", async (req, res, next) => {
     if (requireDatabase(res)) return;
     try {
@@ -359,7 +541,7 @@ export function createApp({
       project.currentStep = 4;
       project.pipeline = {
         phase: "starting",
-        message: "Pip is starting the finalization checks.",
+        message: "Starting project finalization checks.",
         completed: 0,
         total: 3,
         updatedAt: new Date()
@@ -423,7 +605,7 @@ export function createApp({
       const reserve = await usageGuard.reserve(active, provider.model);
       if (!reserve.ok) {
         return res.status(429).json({
-          error: "Monthly request limit reached. Pip has paused cloud requests.",
+          error: "Monthly request limit reached. Cloud requests are paused until next month.",
           code: "MONTHLY_LIMIT",
           usage: reserve.status
         });
@@ -459,7 +641,7 @@ export function createApp({
       next(error);
     }
   });
-
+  app.use("/api/cv", createCvRouter());
   app.get("/api/events", (req, res) => {
     sendSseStream(req, res);
   });
@@ -478,9 +660,15 @@ export function createApp({
         code: error.code
       });
     }
+    if (error instanceof SettingsApiError) {
+      return res.status(error.status).json({
+        error: error.message,
+        code: "INVALID_CONFIG"
+      });
+    }
     console.error("Unhandled API error:", error instanceof Error ? error.message : "Unknown error");
     res.status(500).json({
-      error: "Pip hit an unexpected problem. Check the server log for the suggested fix.",
+      error: "An unexpected problem occurred. Check the server log for details.",
       code: "INTERNAL_ERROR"
     });
   });

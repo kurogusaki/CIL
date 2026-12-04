@@ -1,9 +1,6 @@
-import Mascot from "./Mascot.jsx";
-
-export default function EmptyState({ title, children, pip = "idle", pipMessage }) {
+export default function EmptyState({ title, children }) {
   return (
     <section className="block empty-state" aria-label={title}>
-      <Mascot state={pip} message={pipMessage} />
       <div>
         <h2>{title}</h2>
         {children}

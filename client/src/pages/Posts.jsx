@@ -7,7 +7,7 @@ export default function Posts() {
         <h1>Posts</h1>
         <p>LinkedIn drafts, media checklists, and publisher status.</p>
       </div>
-      <EmptyState title="No drafts yet." pipMessage="No drafts written.">
+      <EmptyState title="No drafts yet.">
         <p>Drafts appear after you finalize a project. Publishing stays disabled until the adapter is connected in Phase 8.</p>
       </EmptyState>
     </>

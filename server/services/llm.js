@@ -81,7 +81,7 @@ export async function callChat({
         ? retryAfter * 1000
         : 500 * 2 ** attempt;
       lastError = new LlmError(
-        "The provider is rate-limited. Pip is pausing before trying again.",
+        "The provider is rate-limited. Pausing before trying again.",
         { status: 429, code: "RATE_LIMITED", retryable: true }
       );
       if (attempt < retries - 1) await sleep(delay);

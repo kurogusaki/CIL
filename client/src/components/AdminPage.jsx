@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import Mascot from "./Mascot.jsx";
 import StatusCard from "./StatusCard.jsx";
 
 async function requestJson(url, options) {
@@ -80,9 +79,6 @@ export default function AdminPage() {
     <section className="admin-page" id="admin" aria-labelledby="admin-title">
       {!authenticated ? (
         <div className="admin-login-card">
-          <div className="admin-login-mascot">
-            <Mascot state="idle" message="Pip keeps these system details private." />
-          </div>
           <div className="admin-login-content">
             <p className="preview-kicker">Private area</p>
             <h2 id="admin-title">Admin</h2>
@@ -129,10 +125,9 @@ export default function AdminPage() {
           {status && (
             <>
               <div className="hero admin-hero">
-                <Mascot state="idle" message="Pip has the system details tucked away safely." />
                 <div className="hero-copy">
                   <p className="eyebrow">Admin view</p>
-                  <h1>Everything in its nest.</h1>
+                  <h1>System overview</h1>
                   <p>This page is protected by your local admin password.</p>
                 </div>
               </div>

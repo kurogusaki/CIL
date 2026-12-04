@@ -19,35 +19,47 @@ Open items:
 - [ ] Verify the model name in `config.yaml` against OpenAI's current model list
 - [ ] Run the real OpenAI test call (`POST /api/llm/test`)
 
-## Phase 2: Design system (redone, 2026-12-04)
+## Phase 2: Design system (third pass, 2026-12-04)
 
-Why: the first theme (red-primary, rounded) and the first Pip (looked like a chicken) were rejected, and the single page was split into one page per feature.
+History: red/rounded theme and illustrated mascots rejected, then Brutalist theme and geometric mascots rejected. Page split and admin page kept (approved).
 
-Changes:
-- [x] Theme replaced with **Brutalism**: monospace type, grayscale palette, one yellow accent, 3px hard borders, zero radius, hard offset shadows, default-style buttons. Light and dark modes kept.
-- [x] **Pip redesigned**: side-profile parrot built from hard-edged polygons: hooked beak, swept crest, long tail, two-tone wing, perched on a bar. Chicken cues removed (comb crest, short round beak, egg body).
-- [x] Pip states kept: idle (dozing, eyelid), reading_repo (magnifier), thinking, payload_preview, needs_correction, fact_check_warning (alert block), celebrating, error, offline. Every state also shows a text message.
-- [x] **Multi-page routing** with `react-router-dom`: `/` queue, `/projects`, `/cv`, `/posts`, `/settings`, `/admin`, 404.
-- [x] **Admin page** (`/admin`): API, database, LLM provider, GitHub token and monthly usage status, Pip state previewer, toast preview. Secrets are never shown.
-- [x] **Settings page** (`/settings`): theme switch and read-only targets from `config.yaml`.
-- [x] Shared `EmptyState`, `StatusCard`, `Toast` components and a `useStatus` hook.
-- [x] Reduced-motion support, skip link, visible focus states.
-- [ ] Not yet run here: `npm install` in `client/` (new dependency `react-router-dom`), `npm run build`, and a visual check in the browser.
-- [ ] Visual approval of the Brutalist theme and the new Pip.
+- [x] Theme replaced with **Glassmorphism**: frosted translucent panels with backdrop blur, soft shadows, violet/cyan/pink neon tints over a blurred gradient background, pill buttons. Light and dark modes. Solid fallback where `backdrop-filter` is unsupported.
+- [x] Mascot and its state controls removed from the interface.
+- [x] Multi-page routing kept: `/`, `/projects`, `/cv`, `/posts`, `/settings`, `/admin`, 404.
+- [x] `/admin` now renders the password-protected `AdminPage` (matches the server's admin auth). The old `pages/Admin.jsx` status page and `useStatus.js` called routes that now return 401/404; `useStatus.js` is unused and can be deleted.
+- [x] `/settings` provides an editor for the local `config.yaml`.
+- [ ] Visual approval of the glass theme.
 
-Files touched: `client/package.json`, `client/index.html`, `client/src/main.jsx`, `client/src/App.jsx`, `client/src/styles.css`, `client/src/useStatus.js`, `client/src/components/*` (Mascot rewritten, EmptyState added), `client/src/pages/*` (new).
+## Phase 3: Projects (UI wired 2026-12-04)
+
+- [x] Server: GitHub reader, project model, contribution validation, AI-context preview, SSE events, finalize pipeline (existing tests).
+- [x] `/projects` now renders `ProjectsPage` (add, review, contribution form, editable AI suggestions, tags, outputs, privacy preview, and finalization progress).
+- Note: the finalize pipeline is still a placeholder: it validates and saves, and sends nothing to an LLM.
+- [ ] Browser check of the full flow against a real repo.
+
+## Phase 4: CV engine (partly built 2026-12-04)
+
+Built:
+- [x] `server/services/fitScore.js`: explainable fit score (keywords, stack, contribution, results, material) for Software Engineering or Cybersecurity emphasis, swap proposal with margin, Cybersecurity-gap detection and bonus.
+- [x] `server/services/factCheck.js`: checks numbers and technology terms in a bullet against README, commits and your answers; returns evidence or flags the claim.
+- [x] `server/services/diff.js`, models `Proposal` and `CvVersion`, `server/data/baseCv.js` (the 4 current CV projects).
+- [x] `server/routes/cv.js` (`/api/cv/base`, `/proposals`, `/proposals/:id/decision`, `/versions`) and the `/cv` page (emphasis switch, scores with reasons, gap notice, check fit, approve/reject, version history with diffs).
+- [x] Tests: 10 new, passing (fit score, fact check, diff).
+
+Still to do in Phase 4:
+- [ ] Mount the router in `server/app.js`: `import { createCvRouter } from "./routes/cv.js";` and `app.use("/api/cv", createCvRouter());` before the `/api/events` route.
+- [ ] Master CV: needs the LaTeX source in `data/base_cv/`, then PDF compile on Windows (MiKTeX or Tectonic) and an HTML-to-PDF fallback.
+- [ ] LLM rewrite of the CV entry (privacy preview and usage guard first), then run `factCheck` on every bullet.
+- [ ] Fact-check view in the UI, side-by-side diff with PDF preview, and Software Engineering vs Cybersecurity content switch.
+- [ ] Tests for the cv routes (needs `npm install`).
 
 ## Remaining phases
 
-- [ ] **Phase 3: Projects.** GitHub reader, add-project flow, contribution form, Finalize stepper with SSE progress, "Pip repeats back", privacy preview panel.
-- [ ] **Phase 4: CV engine.** Master CV and PDF compile on Windows, fit scoring, swap proposals, rewrite, fact check, versions and diffs, side-by-side view, SE/Cyber switch, cybersecurity-gap flag.
 - [ ] **Phase 5: LinkedIn drafts.** Generator, media checklist, post preview, regenerate with feedback, tone control, draft history.
 - [ ] **Phase 6: Review queue actions.** Approve/Edit/Reject with Undo, keyboard shortcuts, Ctrl+K command palette.
 - [ ] **Phase 7: Onboarding and settings.** First-run wizard, editable settings, API key setup screen.
 - [ ] **Phase 8: Publisher adapter.** Typefully or Metricool, dry-run first, connected last.
 - [ ] **Phase 9: Polish.** Accessibility and responsive passes, error messages, README, start-up shortcut.
-
-Phase 3 starts only after visual approval of Phase 2.
 
 ## Stop/resume note
 

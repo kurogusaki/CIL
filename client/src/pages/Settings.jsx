@@ -1,30 +1,78 @@
-import { useOutletContext } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { requestJson } from "../api.js";
 
 export default function Settings() {
-  const { theme, setTheme } = useOutletContext();
+  const [content, setContent] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    requestJson("/api/config")
+      .then((data) => {
+        if (active) setContent(data.content);
+      })
+      .catch((loadError) => {
+        if (active) setError(loadError.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
+
+  const saveConfig = async (event) => {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    setSaved(false);
+    try {
+      await requestJson("/api/config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content })
+      });
+      setSaved(true);
+    } catch (saveError) {
+      setError(saveError.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <>
       <div className="page-head">
         <h1>Settings</h1>
-        <p>Your preferences. System health, keys and usage live on the Admin page.</p>
+        <p>Edit the app’s local config file. API keys and other secrets belong in .env.</p>
       </div>
-      <section className="block">
-        <h2>Appearance</h2>
-        <p>Current theme: {theme}.</p>
-        <div className="row">
-          <button className="btn" type="button" onClick={() => setTheme("light")} aria-pressed={theme === "light"}>Light</button>
-          <button className="btn" type="button" onClick={() => setTheme("dark")} aria-pressed={theme === "dark"}>Dark</button>
+      {error && <p className="inline-error" role="alert">{error}</p>}
+      <form className="block" onSubmit={saveConfig}>
+        <label htmlFor="config-yaml">config.yaml</label>
+        <textarea
+          id="config-yaml"
+          className="config-editor"
+          name="config"
+          value={content}
+          onChange={(event) => {
+            setContent(event.target.value);
+            setSaved(false);
+          }}
+          disabled={loading || saving}
+          rows={24}
+          spellCheck="false"
+          required
+        />
+        <p className="field-hint">Changes are checked as YAML and saved to config.yaml. Restart the app for host or port changes.</p>
+        <div className="row-between">
+          <span className="save-status" role="status">{loading ? "Loading config…" : saved ? "Config saved." : ""}</span>
+          <button className="primary-button" type="submit" disabled={loading || saving || !content.trim()}>
+            {saving ? "Saving…" : "Save config"}
+          </button>
         </div>
-      </section>
-      <section className="block">
-        <h2>Targets (from config.yaml)</h2>
-        <dl className="kv">
-          <dt>Roles</dt><dd>Software Engineering, Cybersecurity</dd>
-          <dt>Locations</dt><dd>Egypt, UAE, Remote</dd>
-          <dt>Post tone</dt><dd>natural, personal, specific; English; at most 1 emoji</dd>
-        </dl>
-        <p>Editing these in the app arrives with onboarding in Phase 7.</p>
-      </section>
+      </form>
     </>
   );
 }

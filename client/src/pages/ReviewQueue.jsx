@@ -7,7 +7,7 @@ export default function ReviewQueue() {
         <h1>Review queue</h1>
         <p>CV swaps and LinkedIn drafts wait here until you approve, edit or reject them.</p>
       </div>
-      <EmptyState title="Nothing to review." pipMessage="Queue is empty.">
+      <EmptyState title="Nothing to review.">
         <p>Add a finalized project on the Projects page. Proposals and drafts appear here.</p>
       </EmptyState>
     </>

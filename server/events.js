@@ -25,7 +25,7 @@ export function createProjectEventHub() {
       res.flushHeaders();
 
       const current = latest.get(projectId) || initialEvent;
-      writeEvent(res, current || { phase: "connected", message: "Pip is ready." });
+      writeEvent(res, current || { phase: "connected", message: "Connected." });
 
       const projectListeners = listeners.get(projectId) || new Set();
       projectListeners.add(res);
@@ -49,7 +49,7 @@ export function sendSseStream(req, res) {
     Connection: "keep-alive"
   });
   res.flushHeaders();
-  res.write(`data: ${JSON.stringify({ phase: "idle", message: "Pip is ready." })}\n\n`);
+  res.write(`data: ${JSON.stringify({ phase: "idle", message: "Connected." })}\n\n`);
   req.on("close", () => res.end());
 }
 

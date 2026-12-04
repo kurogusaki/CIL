@@ -60,12 +60,15 @@ I don't want to pay for anything. Design the LLM layer so the provider is a conf
 ## 5. Functional requirements (Version 1)
 
 ### 5.1 Projects
+- Create, update and delete projects from the Projects screen.
 - Paste a GitHub repo URL. Public works with no token; private needs a **read-only GitHub token** (in `.env`).
 - Read README, languages, file tree, commit history, screenshots in the repo.
-- Contribution form: my role, team or solo, what I personally built, results or metrics (optional), extra screenshots or demo video (optional), tags (web, OS, security, hardware...).
+- Contribution form: my role, team or solo, what I personally built, results or metrics (optional), extra screenshots or demo video (optional), and editable AI contribution drafts.
+- Tags autocomplete from a broad word bank, accept custom tags, and can be removed after adding.
 - "Finalize" starts the pipeline.
 
 ### 5.2 CV engine
+- I can add or remove any finalized project from my CV, regardless of fit suggestions.
 - Score each finalized project's fit against my target roles and compare it with projects currently on the CV.
 - If a swap is better, propose it: which out, which in, and a plain-language reason. **I approve before anything changes.**
 - Rewrite the entry as concise, accomplishment-focused bullets using only real material.
@@ -84,33 +87,18 @@ I don't want to pay for anything. Design the LLM layer so the provider is a conf
 
 ## 6. UI theme and UX spec
 
-### 6.1 Theme: Anthropomorphic
-Anthropomorphic design gives human traits to non-human forms (objects, animals, UI elements). It adds playfulness and relatability, helping users connect emotionally. Often used in mascots, illustrations and storytelling interfaces.
-
-- **Core elements:** expressive eyes, limbs on objects, character-based icons, rounded friendly shapes.
-- **Mood:** fun, quirky, friendly, approachable, gamified.
-
-**How to apply it here:**
-- **The mascot is a parrot named Pip.** Pip is a small, round, colorful parrot with big expressive eyes, a curved friendly beak, and wings that act as little arms and hands (pointing, waving, holding a magnifying glass, giving a thumbs-up feather). Pip's crest feathers and posture show mood. Expressions follow app state:
-  - **Perched and dozing** when idle.
-  - **Head tilt with a magnifying glass** while reading a repo.
-  - **Thinking, tapping a wing on its beak** while the LLM works (with a subtle speech bubble showing real progress text).
-  - **Wings spread, celebrating** after I approve something.
-  - **Ruffled feathers, one wing raised** when the fact checker flags a problem.
-  - **Droopy crest, apologetic** on errors, always with a clear fix.
-- **Parrot-based UX idea: "Pip repeats back."** Parrots repeat what they hear, so before generating anything Pip summarizes in one or two friendly sentences what it understood ("You built the scheduler simulator with a team of 4 and wrote the MLFQ part, right?"), and I can correct it. This doubles as a guard against wrong assumptions and invented facts.
-- Parrot-flavored microcopy, used lightly and never at the cost of clarity ("Pip found 3 feathers worth adding to your CV").
-- **Character-based icons:** each nav item and project card gets a small parrot-themed face or feather icon. Project cards show a fit-score "mood" (a happy to neutral face) with the numeric score next to it.
-- **Rounded, friendly shapes:** large border radii, soft shadows, blob-like decorative shapes, chunky buttons with little hand or arm accents on hover. Buttons may "look" toward the cursor.
-- **Friendly microcopy:** short, warm, first-person messages from the mascot ("I read your repo. Tell me what *you* built?"). Keep it playful but never childish or cluttered.
-- **Palette and type:** warm, soft, high-contrast palette with 2 to 3 accent colors, a rounded friendly typeface for headings and a clean readable one for body text. Provide light and dark modes.
-- **Use the character as decoration and feedback, never as the only carrier of information.** Every state must also be communicated with text.
+### 6.1 Theme: Glassmorphism
+- Use translucent panels, soft shadows, restrained accent colors and a readable type system.
+- Keep actions direct and uncluttered; avoid mascots, anthropomorphic decoration and character-based copy.
+- Preserve high contrast, visible focus states and clear text for every status.
+- Keep a light/dark theme toggle in the header, represented by sun and moon icons.
+- The header is a full-width rectangular bar; place Settings behind a gear icon at the far right.
 
 ### 6.2 UX enhancements (do as many as possible, well)
 **Flow and guidance**
 - First-run onboarding wizard (3 to 5 steps): upload or paste CV, confirm target roles and locations, set post tone, connect GitHub token, add API key by pasting into a setup screen that writes `.env` locally (or guides me to do so), and finish with a sample run on one of my projects.
 - A guided "Finalize" stepper: Link repo, Review what I found, My contribution, Choose what to generate, Review results. Each step autosaves and can be resumed.
-- Empty states with the mascot and one clear next action. No dead ends.
+- Empty states with one clear next action. No dead ends.
 - Command palette (Ctrl+K) and keyboard shortcuts for approve, reject, next card, and switching screens.
 
 **Clarity and trust**
@@ -130,18 +118,17 @@ Anthropomorphic design gives human traits to non-human forms (objects, animals, 
 
 **Accessibility and polish**
 - WCAG AA contrast, full keyboard navigation, visible focus states, ARIA labels, `aria-live` regions for toasts and progress.
-- Respect `prefers-reduced-motion` (mascot becomes static, poses only).
+- Respect `prefers-reduced-motion`.
 - Responsive layout (usable on my tablet), light and dark mode, consistent spacing and sizes.
 - Search, filter and sort on projects and CV versions; tags as colorful rounded chips.
-- Pip's animations should be lightweight (SVG or CSS or Lottie), no heavy assets, and each animation under about 1.5 seconds so it never slows me down.
 
 ### 6.3 Screens (Version 1)
-- **Review Queue (home):** pending CV swaps and LinkedIn drafts as character cards.
-- **Projects:** list with fit-score faces, "Add project" (paste GitHub link), status per project.
+- **Review Queue (home):** pending CV swaps and LinkedIn drafts.
+- **Projects:** create, update and delete projects; paste GitHub link; view status.
 - **Project detail / Finalize stepper.**
 - **CV:** current preview, version history, diffs, emphasis switch (SE vs Cybersecurity), download PDF.
 - **Posts:** drafts, history, publish adapter status (disabled until connected).
-- **Settings:** target roles, locations, post tone, LLM provider and usage meter, GitHub token status, theme and mascot name.
+- **Settings:** edit the local `config.yaml`; API keys stay in `.env`.
 
 (Version 2 adds an **Applications** screen with company, role, date, CV version sent, status, and email badges.)
 
@@ -170,10 +157,9 @@ career-assistant/
 │   └── events.js              # SSE progress stream
 ├── client/                    # React + Vite
 │   ├── src/
-│   │   ├── components/        # Mascot, ProjectCard, DiffView, PostPreview, CommandPalette, Toast...
+│   │   ├── components/        # ProjectCard, DiffView, PostPreview, CommandPalette, Toast...
 │   │   ├── pages/             # ReviewQueue, Projects, ProjectDetail, Cv, Posts, Settings, Onboarding
-│   │   ├── theme/             # tokens, light/dark, mascot states
-│   │   └── assets/mascot/     # SVG parts and animations
+│   │   ├── theme/             # tokens, light/dark
 ├── data/
 │   ├── base_cv/               # cv.tex or source
 │   ├── cv_versions/           # dated PDFs + sources
@@ -187,7 +173,7 @@ career-assistant/
 - `cvVersions`: label, emphasis (SE or Cyber), projectIds, sourcePath, pdfPath, diffFromPrevious, createdAt.
 - `proposals`: type (cvSwap), projectInId, projectOutId, fitScore, reasons[], status (pending, approved, rejected), createdAt.
 - `postDrafts`: projectId, text, mediaChecklist[], tone, versions[], status (draft, approved, published, rejected).
-- `settings`: targetRoles, locations, tone, provider, model, theme, mascotName.
+- `settings`: config file values and theme preference.
 - `llmUsage`: date, provider, model, requests, tokens (for the guard and the meter).
 - Version 2 adds `applications` and `emailEvents`.
 - Add sensible indexes and never store secrets in the database.
@@ -204,7 +190,7 @@ paste GitHub link -> read repo -> contribution form -> Finalize
 ## 8. Build order (one phase at a time, test before moving on)
 
 1. **Scaffold:** repo structure, `.env` handling, Express and React running on Windows, MongoDB connection (help me install MongoDB Community locally), LLM adapter with a test call, usage guard.
-2. **Design system:** theme tokens, light/dark, the Mascot component with its states, base components, empty and loading and error states. Show me before building features.
+2. **Design system:** theme tokens, light/dark, base components, empty, loading and error states.
 3. **Projects:** GitHub reader, add-project flow, contribution form, Finalize stepper with SSE progress.
 4. **CV engine:** master CV, PDF compile, fit scoring, swap proposals, rewrite, fact check, versions and diffs, side-by-side view.
 5. **LinkedIn drafts** with post preview and regenerate-with-feedback.
@@ -220,12 +206,11 @@ paste GitHub link -> read repo -> contribution form -> Finalize
 - Small, documented dependencies. Add tests for the fact checker, fit scoring and the usage guard.
 - Secrets only in `.env`; read-only GitHub token; server on 127.0.0.1 only.
 - Dry-run by default; every outbound action logged; nothing published or changed without my approval.
-- Mascot and theme must never reduce clarity: text always carries the information, animations respect reduced motion.
+- Theme and decoration must never reduce clarity: text always carries the information, animations respect reduced motion.
 - After each phase, explain what was built and how I test it, then wait for me.
 
 ## 10. Still open (ask me)
 
-- Mascot is decided: a parrot named Pip. Ask me only about color palette preferences for Pip and the app.
 - LaTeX source of my CV: I will look for it.
 - Which of my other projects touch security (to fill the Cybersecurity gap).
 - Local MongoDB install vs Atlas free tier (default: local).
@@ -236,9 +221,9 @@ paste GitHub link -> read repo -> contribution form -> Finalize
 - I paste a repo link, answer the short contribution form, and click Finalize.
 - I get a proposed CV swap with reasons, a side-by-side diff, an updated CV PDF after I approve, and a LinkedIn draft with a media checklist.
 - Every CV version is saved with a diff, and data lives in MongoDB.
-- The UI follows the Anthropomorphic theme, is keyboard accessible, supports light and dark mode, and feels fast and friendly.
+- The UI follows the Glassmorphism theme, is keyboard accessible, supports light and dark mode, and feels fast and friendly.
 - Nothing changes or publishes without my approval.
 
 ---
 
-**First task for you (the AI):** read this brief, ask me the open questions in Section 10, then propose the exact plan for Phase 1 and Phase 2 (including Pip the parrot's design direction and a first sketch of its states) before writing any code.
+**First task for you (the AI):** read this brief and ask about unresolved product decisions before implementing them.

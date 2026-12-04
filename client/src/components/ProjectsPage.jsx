@@ -1,7 +1,20 @@
 import { useEffect, useRef, useState } from "react";
-import Mascot from "./Mascot.jsx";
 
 const STEPS = ["Link", "Review", "Contribution", "Outputs", "Finalize"];
+const TAG_OPTIONS = [
+  "Accessibility", "Agile", "AI", "Algorithms", "Android", "Angular", "API", "Application Security",
+  "Automation", "AWS", "Backend", "Bash", "Big Data", "Blockchain", "C", "C++", "CI/CD", "Cloud",
+  "Computer Vision", "Cybersecurity", "Data Analysis", "Data Engineering", "Data Science", "Database",
+  "Django", "Docker", "Embedded Systems", "Encryption", "Express", "FastAPI", "Figma", "Firebase",
+  "Flask", "Frontend", "Full Stack", "Game Development", "Git", "GitHub Actions", "Go", "GraphQL",
+  "HTML", "Java", "JavaScript", "Kotlin", "Kubernetes", "Linux", "Machine Learning", "MERN",
+  "Microservices", "Mobile", "MongoDB", "Networking", "Next.js", "Node.js", "NoSQL", "OAuth",
+  "Object-Oriented Programming", "Open Source", "PHP", "PostgreSQL", "Privacy", "Python", "React",
+  "Redis", "REST", "Rust", "SaaS", "SCSS", "Security", "Simulation", "Software Architecture",
+  "Software Engineering", "Spring Boot", "SQL", "Swift", "System Design", "Testing", "TypeScript",
+  "UI/UX", "Unity", "User Experience", "VHDL", "Vue", "Web Development", "WebSockets", "Windows",
+  "WordPress", "YAML"
+];
 const CONTEXT_FIELDS = [
   ["readme", "README"],
   ["fileTree", "File tree"],
@@ -42,6 +55,9 @@ export default function ProjectsPage() {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [deletingId, setDeletingId] = useState("");
+  const [generatingContribution, setGeneratingContribution] = useState(false);
+  const [tagInput, setTagInput] = useState("");
   const [preview, setPreview] = useState(null);
   const [showPreview, setShowPreview] = useState(false);
   const [previewBusy, setPreviewBusy] = useState(false);
@@ -92,12 +108,13 @@ export default function ProjectsPage() {
   }, []);
 
   useEffect(() => {
-    if (!selectedProject || !["draft", "failed"].includes(selectedProject.status)) return undefined;
+    if (!selectedProject || deletingId === projectId(selectedProject) ||
+      !["draft", "failed"].includes(selectedProject.status)) return undefined;
     const timer = window.setTimeout(() => {
       saveProject(selectedProject);
     }, 650);
     return () => window.clearTimeout(timer);
-  }, [selectedProject]);
+  }, [selectedProject, deletingId]);
 
   useEffect(() => {
     const id = projectId(selectedProject);
@@ -120,7 +137,7 @@ export default function ProjectsPage() {
           loadProjects();
         }
       } catch {
-        setError("Pip received an unreadable progress update. Refresh the project to continue.");
+        setError("The server sent an unreadable progress update. Refresh the project to continue.");
         source.close();
         setStreamConnected(false);
       }
@@ -158,6 +175,25 @@ export default function ProjectsPage() {
     }
   };
 
+  const deleteProject = async (project) => {
+    const id = projectId(project);
+    const name = project.repository?.fullName || project.repoUrl;
+    if (!window.confirm(`Delete ${name} from your projects? This cannot be undone.`)) return;
+    setDeletingId(id);
+    setError("");
+    try {
+      await saveQueue.current.catch(() => false);
+      await requestJson(`/api/projects/${id}`, { method: "DELETE" });
+      setProjects((current) => current.filter((item) => projectId(item) !== id));
+      setSelectedProject((current) => projectId(current) === id ? null : current);
+      setTagInput("");
+    } catch (deleteError) {
+      setError(deleteError.message);
+    } finally {
+      setDeletingId("");
+    }
+  };
+
   const selectProject = async (project) => {
     if (selectedProject && ["draft", "failed"].includes(selectedProject.status)) {
       await saveProject(selectedProject);
@@ -165,6 +201,7 @@ export default function ProjectsPage() {
     try {
       const data = await requestJson(`/api/projects/${projectId(project)}`);
       setSelectedProject(data.project);
+      setTagInput("");
       setShowPreview(false);
       setPreview(null);
       setError("");
@@ -175,9 +212,54 @@ export default function ProjectsPage() {
 
   const updateContribution = (patch) => {
     if (!selectedProject) return;
+    setShowPreview(false);
     updateProject({
       contribution: { ...selectedProject.contribution, ...patch }
     });
+  };
+
+  const generateContribution = async () => {
+    if (!selectedProject) return;
+    const id = projectId(selectedProject);
+    const currentContribution = selectedProject.contribution || {};
+    if ((currentContribution.role || currentContribution.details || currentContribution.results) &&
+      !window.confirm("Replace your current contribution text with editable AI suggestions?")) return;
+    setGeneratingContribution(true);
+    setError("");
+    try {
+      const data = await requestJson(
+        `/api/projects/${id}/generate-contribution`,
+        { method: "POST" }
+      );
+      setShowPreview(false);
+      setSelectedProject((current) => current && projectId(current) === id
+        ? {
+            ...current,
+            contribution: { ...current.contribution, ...data.contribution }
+          }
+        : current);
+    } catch (generationError) {
+      setError(generationError.message);
+    } finally {
+      setGeneratingContribution(false);
+    }
+  };
+
+  const addTag = (value = tagInput) => {
+    const tag = value.trim().replace(/\s+/g, " ").slice(0, 40);
+    if (!tag) return;
+    const tags = selectedProject?.tags || [];
+    if (tags.some((current) => current.toLowerCase() === tag.toLowerCase())) {
+      setTagInput("");
+      return;
+    }
+    if (tags.length >= 12) {
+      setError("A project can have up to 12 tags.");
+      return;
+    }
+    updateProject({ tags: [...tags, tag] });
+    setTagInput("");
+    setError("");
   };
 
   const updateAiContext = async (field, checked) => {
@@ -191,6 +273,7 @@ export default function ProjectsPage() {
       try {
         const data = await requestJson(`/api/projects/${projectId(next)}/ai-preview`);
         setPreview(data.payload);
+        setShowPreview(true);
       } catch (previewError) {
         setError(previewError.message);
       }
@@ -249,7 +332,7 @@ export default function ProjectsPage() {
       <div className="section-heading">
         <div>
           <p className="preview-kicker">Projects</p>
-          <h1 id="projects-title">Add a project Pip can help you showcase</h1>
+          <h1 id="projects-title">Manage your projects</h1>
           <p>Only repository notes and your answers are collected. Source files are not read or sent.</p>
         </div>
         <span className="section-feather" aria-hidden="true">✦</span>
@@ -280,30 +363,41 @@ export default function ProjectsPage() {
       {projects.length > 0 && (
         <div className="project-list" aria-label="Saved projects">
           {projects.map((project) => (
-            <button
+            <div
               className={`project-list-item ${projectId(selectedProject) === projectId(project) ? "selected" : ""}`}
               key={projectId(project)}
-              type="button"
-              onClick={() => selectProject(project)}
             >
-              <span className="project-list-main">
-                <strong>{project.repository?.fullName || project.repoUrl}</strong>
-                <span>{project.status}</span>
-              </span>
-              <span className="project-list-action">
-                {project.status === "draft" ? "Resume" : "Open"}
-              </span>
-            </button>
+              <button
+                className="project-list-open"
+                type="button"
+                onClick={() => selectProject(project)}
+              >
+                <span className="project-list-main">
+                  <strong>{project.repository?.fullName || project.repoUrl}</strong>
+                  <span>{project.status}</span>
+                </span>
+                <span className="project-list-action">
+                  {project.status === "draft" ? "Resume" : "Open"}
+                </span>
+              </button>
+              <button
+                className="btn danger-button"
+                type="button"
+                disabled={deletingId === projectId(project) || project.status === "finalizing"}
+                onClick={() => deleteProject(project)}
+              >
+                {deletingId === projectId(project) ? "Deleting…" : "Delete"}
+              </button>
+            </div>
           ))}
         </div>
       )}
 
       {!selectedProject && projects.length === 0 && (
         <div className="project-empty">
-          <Mascot state="idle" message="I’m ready to read a repository." />
           <div>
             <h3>No projects added yet</h3>
-            <p>Paste a GitHub URL above. Pip will bring back repository facts for you to check.</p>
+          <p>Paste a GitHub URL above to add a project and review its repository details.</p>
           </div>
         </div>
       )}
@@ -396,7 +490,24 @@ export default function ProjectsPage() {
                 <div className="contribution-form">
                   <p className="preview-kicker">Your work matters most</p>
                   <h3>What did you personally contribute?</h3>
-                  <p className="form-intro">Pip won’t infer your role from the repository. Tell Pip what you did.</p>
+                  <p className="form-intro">Preview the context first. AI suggestions are editable drafts; verify them against your work.</p>
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    onClick={openPrivacyPreview}
+                    disabled={previewBusy}
+                  >
+                    {previewBusy ? "Preparing preview…" : "Preview exact AI context"}
+                  </button>
+                  {showPreview && <pre className="payload-preview">{JSON.stringify(preview || {}, null, 2)}</pre>}
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    disabled={!canEdit || generatingContribution || !showPreview || previewBusy}
+                    onClick={generateContribution}
+                  >
+                    {generatingContribution ? "Drafting suggestions…" : "Draft contribution with AI"}
+                  </button>
                   <label htmlFor="contribution-role">Your role</label>
                   <input
                     id="contribution-role"
@@ -458,18 +569,61 @@ export default function ProjectsPage() {
                     disabled={!canEdit}
                     placeholder="https://example.com/demo…"
                   />
-                  <label htmlFor="project-tags">Tags <span>(comma separated)</span></label>
+                  <label htmlFor="project-tags">Tags <span>(type a tag and press Enter)</span></label>
                   <input
                     id="project-tags"
                     name="projectTags"
                     autoComplete="off"
-                    value={(selectedProject.tags || []).join(", ")}
-                    onChange={(event) => updateProject({
-                      tags: [...new Set(event.target.value.split(",").map((tag) => tag.trim()).filter(Boolean))].slice(0, 12)
-                    })}
+                    maxLength={40}
+                    role="combobox"
+                    aria-autocomplete="list"
+                    aria-controls={tagInput.trim() ? "project-tag-suggestions" : undefined}
+                    aria-expanded={Boolean(tagInput.trim())}
+                    value={tagInput}
+                    onChange={(event) => setTagInput(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") {
+                        event.preventDefault();
+                        addTag();
+                      }
+                    }}
                     disabled={!canEdit}
-                    placeholder="web, security, architecture…"
+                    placeholder="Search or add a technology, skill, or topic…"
                   />
+                  <div className="tag-row selected-tags" aria-label="Project tags">
+                    {(selectedProject.tags || []).map((tag) => (
+                      <span className="tag-chip removable-tag" key={tag}>
+                        {tag}
+                        <button
+                          type="button"
+                          aria-label={`Remove ${tag} tag`}
+                          disabled={!canEdit}
+                          onClick={() => updateProject({
+                            tags: (selectedProject.tags || []).filter((item) => item !== tag)
+                          })}
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                  {tagInput.trim() && (
+                    <div className="tag-suggestions" id="project-tag-suggestions" role="listbox" aria-label="Tag suggestions">
+                      {TAG_OPTIONS.filter((tag) =>
+                        tag.toLowerCase().includes(tagInput.trim().toLowerCase()) &&
+                        !(selectedProject.tags || []).some((selected) => selected.toLowerCase() === tag.toLowerCase())
+                      ).slice(0, 8).map((tag) => (
+                        <button key={tag} type="button" role="option" className="btn" onClick={() => addTag(tag)}>
+                          {tag}
+                        </button>
+                      ))}
+                      {!(selectedProject.tags || []).some((tag) => tag.toLowerCase() === tagInput.trim().toLowerCase()) && (
+                        <button type="button" role="option" className="btn" onClick={() => addTag()}>
+                          Add “{tagInput.trim().slice(0, 40)}”
+                        </button>
+                      )}
+                    </div>
+                  )}
                   <p className="save-status" aria-live="polite">
                     {saving ? "Saving your answers…" : "Your answers save automatically."}
                   </p>
@@ -544,7 +698,7 @@ export default function ProjectsPage() {
 
               {currentStep === 4 && (
                 <div className="finalize-step">
-                  <p className="preview-kicker">Pip repeats back</p>
+                  <p className="preview-kicker">Final review</p>
                   <h3>Does this summary sound right?</h3>
                   <blockquote>
                     You were {contribution.role || "in a role you haven’t described"} on a{" "}
@@ -563,7 +717,7 @@ export default function ProjectsPage() {
                       <div className="progress-track">
                         <span style={{ width: `${Math.min(100, ((selectedProject.pipeline?.completed || 0) / 3) * 100)}%` }} />
                       </div>
-                      <p>{selectedProject.pipeline?.message || "Pip is working…"} {streamConnected ? "" : "(reconnecting…)"}</p>
+                      <p>{selectedProject.pipeline?.message || "Finalizing project…"} {streamConnected ? "" : "(reconnecting…)"}</p>
                     </div>
                   )}
                   {selectedProject.status === "finalized" && (
