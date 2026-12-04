@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import ConfirmDialog from "./ConfirmDialog.jsx";
 
 const STEPS = ["Link", "Review", "Contribution", "Outputs", "Finalize"];
 const TAG_OPTIONS = [
@@ -51,16 +52,16 @@ function projectId(project) {
 export default function ProjectsPage() {
   const [projects, setProjects] = useState([]);
   const [selectedProject, setSelectedProject] = useState(null);
+  const [projectPanelOpen, setProjectPanelOpen] = useState(false);
   const [repoUrl, setRepoUrl] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [creating, setCreating] = useState(false);
   const [deletingId, setDeletingId] = useState("");
+  const [closingProjectId, setClosingProjectId] = useState("");
   const [generatingContribution, setGeneratingContribution] = useState(false);
+  const [confirmation, setConfirmation] = useState(null);
   const [tagInput, setTagInput] = useState("");
-  const [preview, setPreview] = useState(null);
-  const [showPreview, setShowPreview] = useState(false);
-  const [previewBusy, setPreviewBusy] = useState(false);
   const [streamConnected, setStreamConnected] = useState(false);
   const saveQueue = useRef(Promise.resolve());
 
@@ -106,6 +107,10 @@ export default function ProjectsPage() {
   useEffect(() => {
     loadProjects();
   }, []);
+
+  useEffect(() => {
+    if (!selectedProject) setProjectPanelOpen(false);
+  }, [selectedProject]);
 
   useEffect(() => {
     if (!selectedProject || deletingId === projectId(selectedProject) ||
@@ -165,9 +170,8 @@ export default function ProjectsPage() {
       });
       setRepoUrl("");
       setSelectedProject(data.project);
+      setProjectPanelOpen(true);
       setProjects((current) => [data.project, ...current]);
-      setShowPreview(false);
-      setPreview(null);
     } catch (createError) {
       setError(createError.message);
     } finally {
@@ -177,8 +181,6 @@ export default function ProjectsPage() {
 
   const deleteProject = async (project) => {
     const id = projectId(project);
-    const name = project.repository?.fullName || project.repoUrl;
-    if (!window.confirm(`Delete ${name} from your projects? This cannot be undone.`)) return;
     setDeletingId(id);
     setError("");
     try {
@@ -201,29 +203,57 @@ export default function ProjectsPage() {
     try {
       const data = await requestJson(`/api/projects/${projectId(project)}`);
       setSelectedProject(data.project);
+      setProjectPanelOpen(true);
       setTagInput("");
-      setShowPreview(false);
-      setPreview(null);
       setError("");
     } catch (selectError) {
       setError(selectError.message);
     }
   };
 
+  const closeProject = async () => {
+    if (!selectedProject) return;
+    const closing = selectedProject;
+    const id = projectId(closing);
+    setProjectPanelOpen(false);
+    if (closing.status === "finalizing") return;
+    setClosingProjectId(id);
+    try {
+      if (["draft", "failed"].includes(closing.status)) {
+        await saveQueue.current.catch(() => false);
+        await saveProject(closing);
+      }
+      setSelectedProject((current) => projectId(current) === id ? null : current);
+      setTagInput("");
+    } finally {
+      setClosingProjectId("");
+    }
+  };
+
   const updateContribution = (patch) => {
     if (!selectedProject) return;
-    setShowPreview(false);
     updateProject({
       contribution: { ...selectedProject.contribution, ...patch }
     });
   };
 
-  const generateContribution = async () => {
+  const generateContribution = async (replaceExisting = false) => {
     if (!selectedProject) return;
     const id = projectId(selectedProject);
     const currentContribution = selectedProject.contribution || {};
     if ((currentContribution.role || currentContribution.details || currentContribution.results) &&
-      !window.confirm("Replace your current contribution text with editable AI suggestions?")) return;
+      !replaceExisting) {
+      setConfirmation({
+        title: "Replace contribution text?",
+        message: "Generating a new draft will replace your current role, contribution, and results text.",
+        confirmLabel: "Replace and draft",
+        onConfirm: () => {
+          setConfirmation(null);
+          void generateContribution(true);
+        }
+      });
+      return;
+    }
     setGeneratingContribution(true);
     setError("");
     try {
@@ -231,7 +261,6 @@ export default function ProjectsPage() {
         `/api/projects/${id}/generate-contribution`,
         { method: "POST" }
       );
-      setShowPreview(false);
       setSelectedProject((current) => current && projectId(current) === id
         ? {
             ...current,
@@ -269,31 +298,7 @@ export default function ProjectsPage() {
       aiContext: { ...selectedProject.aiContext, [field]: checked }
     };
     setSelectedProject(next);
-    if (await saveProject(next)) {
-      try {
-        const data = await requestJson(`/api/projects/${projectId(next)}/ai-preview`);
-        setPreview(data.payload);
-        setShowPreview(true);
-      } catch (previewError) {
-        setError(previewError.message);
-      }
-    }
-  };
-
-  const openPrivacyPreview = async () => {
-    if (!selectedProject) return;
-    setPreviewBusy(true);
-    setError("");
-    try {
-      if (!await saveProject(selectedProject)) return;
-      const data = await requestJson(`/api/projects/${projectId(selectedProject)}/ai-preview`);
-      setPreview(data.payload);
-      setShowPreview(true);
-    } catch (previewError) {
-      setError(previewError.message);
-    } finally {
-      setPreviewBusy(false);
-    }
+    await saveProject(next);
   };
 
   const finalizeProject = async () => {
@@ -362,34 +367,52 @@ export default function ProjectsPage() {
 
       {projects.length > 0 && (
         <div className="project-list" aria-label="Saved projects">
-          {projects.map((project) => (
-            <div
-              className={`project-list-item ${projectId(selectedProject) === projectId(project) ? "selected" : ""}`}
-              key={projectId(project)}
-            >
-              <button
-                className="project-list-open"
-                type="button"
-                onClick={() => selectProject(project)}
+          {projects.map((project) => {
+            const isOpen = projectPanelOpen &&
+              projectId(selectedProject) === projectId(project);
+            const projectName = project.repository?.fullName || project.repoUrl;
+            return (
+              <div
+                className={`project-list-item ${isOpen ? "selected" : ""}`}
+                key={projectId(project)}
               >
-                <span className="project-list-main">
-                  <strong>{project.repository?.fullName || project.repoUrl}</strong>
-                  <span>{project.status}</span>
-                </span>
-                <span className="project-list-action">
-                  {project.status === "draft" ? "Resume" : "Open"}
-                </span>
-              </button>
-              <button
-                className="btn danger-button"
-                type="button"
-                disabled={deletingId === projectId(project) || project.status === "finalizing"}
-                onClick={() => deleteProject(project)}
-              >
-                {deletingId === projectId(project) ? "Deleting…" : "Delete"}
-              </button>
-            </div>
-          ))}
+                <button
+                  className="project-list-open"
+                  type="button"
+                  disabled={closingProjectId === projectId(project)}
+                  aria-label={`${isOpen ? "Close" : project.status === "draft" ? "Resume" : "Open"} ${projectName}`}
+                  onClick={() => isOpen ? closeProject() : selectProject(project)}
+                >
+                  <span className="project-list-main">
+                    <strong>{projectName}</strong>
+                    <span>{project.status}</span>
+                  </span>
+                  <span className="project-list-action">
+                    {isOpen ? "Close" : project.status === "draft" ? "Resume" : "Open"}
+                  </span>
+                </button>
+                <button
+                  className="btn danger-button"
+                  type="button"
+                  disabled={deletingId === projectId(project) || project.status === "finalizing"}
+                  onClick={() => {
+                    setConfirmation({
+                      title: "Delete project?",
+                      message: `Delete ${projectName} from your projects? This cannot be undone.`,
+                      confirmLabel: "Delete project",
+                      danger: true,
+                      onConfirm: () => {
+                        setConfirmation(null);
+                        void deleteProject(project);
+                      }
+                    });
+                  }}
+                >
+                  {deletingId === projectId(project) ? "Deleting…" : "Delete"}
+                </button>
+              </div>
+            );
+          })}
         </div>
       )}
 
@@ -402,7 +425,7 @@ export default function ProjectsPage() {
         </div>
       )}
 
-      {selectedProject && (
+      {selectedProject && projectPanelOpen && (
         <div className="project-workflow">
           <ol className="stepper" aria-label="Project finalization steps">
             {STEPS.map((label, index) => (
@@ -490,20 +513,11 @@ export default function ProjectsPage() {
                 <div className="contribution-form">
                   <p className="preview-kicker">Your work matters most</p>
                   <h3>What did you personally contribute?</h3>
-                  <p className="form-intro">Preview the context first. AI suggestions are editable drafts; verify them against your work.</p>
+                  <p className="form-intro">AI suggestions are editable drafts; verify them against your work.</p>
                   <button
                     className="secondary-button"
                     type="button"
-                    onClick={openPrivacyPreview}
-                    disabled={previewBusy}
-                  >
-                    {previewBusy ? "Preparing preview…" : "Preview exact AI context"}
-                  </button>
-                  {showPreview && <pre className="payload-preview">{JSON.stringify(preview || {}, null, 2)}</pre>}
-                  <button
-                    className="secondary-button"
-                    type="button"
-                    disabled={!canEdit || generatingContribution || !showPreview || previewBusy}
+                    disabled={!canEdit || generatingContribution}
                     onClick={generateContribution}
                   >
                     {generatingContribution ? "Drafting suggestions…" : "Draft contribution with AI"}
@@ -665,15 +679,12 @@ export default function ProjectsPage() {
                     </label>
                   </div>
 
-                  <div className="privacy-preview">
+                  <div className="privacy-options-panel">
                     <div className="privacy-heading">
                       <div>
-                        <h3>What could be sent to an AI provider?</h3>
-                        <p>Nothing is sent in Phase 3. These choices control a future request.</p>
+                        <h3>AI context choices</h3>
+                        <p>Choose which project details are shared when drafting a contribution with AI.</p>
                       </div>
-                      <button type="button" className="secondary-button" onClick={openPrivacyPreview} disabled={previewBusy}>
-                        {previewBusy ? "Preparing…" : "Preview Exact Payload"}
-                      </button>
                     </div>
                     <div className="privacy-options">
                       {CONTEXT_FIELDS.map(([field, label]) => (
@@ -689,9 +700,6 @@ export default function ProjectsPage() {
                         </label>
                       ))}
                     </div>
-                    {showPreview && (
-                      <pre className="payload-preview">{JSON.stringify(preview || {}, null, 2)}</pre>
-                    )}
                   </div>
                 </div>
               )}
@@ -750,6 +758,12 @@ export default function ProjectsPage() {
             )}
           </div>
         </div>
+      )}
+      {confirmation && (
+        <ConfirmDialog
+          {...confirmation}
+          onCancel={() => setConfirmation(null)}
+        />
       )}
     </section>
   );

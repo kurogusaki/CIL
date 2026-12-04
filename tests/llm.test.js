@@ -57,6 +57,73 @@ test("successful OpenAI-compatible response is normalized", async () => {
   assert.equal(response.usage.total_tokens, 12);
 });
 
+test("OpenAI requests use the current completion token parameter", async () => {
+  process.env.TEST_OPENAI_KEY = "test-key";
+  await callChat({
+    messages: [{ role: "user", content: "Hello" }],
+    maxTokens: 100,
+    config,
+    fetchImpl: async (_url, options) => {
+      const body = JSON.parse(options.body);
+      assert.equal(body.max_completion_tokens, 100);
+      assert.equal("max_tokens" in body, false);
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ choices: [{ message: { content: "Hello" } }] })
+      };
+    }
+  });
+});
+
+test("GPT-6.1 Terra uses its default temperature instead of an unsupported override", async () => {
+  process.env.TEST_OPENAI_KEY = "test-key";
+  const terraConfig = {
+    ...config,
+    llm: {
+      ...config.llm,
+      providers: {
+        ...config.llm.providers,
+        openai: { ...config.llm.providers.openai, model: "gpt-6.1-terra" }
+      }
+    }
+  };
+  await callChat({
+    messages: [{ role: "user", content: "Hello" }],
+    temperature: 0.2,
+    config: terraConfig,
+    fetchImpl: async (_url, options) => {
+      const body = JSON.parse(options.body);
+      assert.equal("temperature" in body, false);
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ choices: [{ message: { content: "Hello" } }] })
+      };
+    }
+  });
+});
+
+test("provider validation errors are surfaced without leaking API keys", async () => {
+  process.env.TEST_OPENAI_KEY = "test-key";
+  await assert.rejects(
+    () => callChat({
+      messages: [{ role: "user", content: "Hello" }],
+      config,
+      fetchImpl: async () => ({
+        ok: false,
+        status: 400,
+        json: async () => ({
+          error: { message: "Invalid request for key test-key: unsupported parameter" }
+        })
+      })
+    }),
+    (error) => error instanceof LlmError &&
+      error.message.includes("unsupported parameter") &&
+      !error.message.includes("test-key")
+  );
+});
+
 test("429 response retries and ends with a friendly message", async () => {
   process.env.TEST_OPENAI_KEY = "test-key";
   let attempts = 0;

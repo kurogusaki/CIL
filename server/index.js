@@ -11,9 +11,40 @@ const usageGuard = new UsageGuard({
   limit: config.llm.monthly_request_limit
 });
 
-async function connectMongoWithRetry() {
+let connectionAttempt = null;
+
+function connectMongo() {
   const mongoUri = process.env.MONGODB_URI;
   if (!mongoUri) {
+    return Promise.reject(new Error("MONGODB_URI is not configured."));
+  }
+  if (mongoose.connection.readyState === 1) return Promise.resolve();
+  if (connectionAttempt) return connectionAttempt;
+
+  connectionAttempt = mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 8000 })
+    .then(() => {
+      console.log("MongoDB connected.");
+    })
+    .finally(() => {
+      connectionAttempt = null;
+    });
+  return connectionAttempt;
+}
+
+async function reconnectDatabase() {
+  try {
+    await connectMongo();
+  } catch (error) {
+    throw new Error(
+      process.env.MONGODB_URI
+        ? `MongoDB reconnection failed (${error.name || "connection error"}).`
+        : "MONGODB_URI is not configured."
+    );
+  }
+}
+
+async function connectMongoWithRetry() {
+  if (!process.env.MONGODB_URI) {
     console.warn("MONGODB_URI is missing. Start MongoDB and add it to .env.");
     return;
   }
@@ -21,8 +52,7 @@ async function connectMongoWithRetry() {
   let attempt = 0;
   while (mongoose.connection.readyState !== 1) {
     try {
-      await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 8000 });
-      console.log("MongoDB connected.");
+      await connectMongo();
       return;
     } catch (error) {
       attempt += 1;
@@ -34,7 +64,7 @@ async function connectMongoWithRetry() {
   }
 }
 
-const app = createApp({ config, usageGuard });
+const app = createApp({ config, usageGuard, reconnectDatabase });
 app.listen(port, host, () => {
   console.log(`Career Assistant API listening at http://${host}:${port}`);
   void connectMongoWithRetry();

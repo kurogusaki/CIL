@@ -50,6 +50,14 @@ export async function callChat({
 
   let lastError;
   for (let attempt = 0; attempt < retries; attempt += 1) {
+    const temperatureParameter = active === "openai" && provider.model === "gpt-6.1-terra"
+      ? {}
+      : { temperature };
+    const tokenLimit = maxTokens
+      ? active === "openai"
+        ? { max_completion_tokens: maxTokens }
+        : { max_tokens: maxTokens }
+      : {};
     const response = await fetchImpl(`${provider.baseUrl.replace(/\/$/, "")}/chat/completions`, {
       method: "POST",
       headers: {
@@ -59,8 +67,8 @@ export async function callChat({
       body: JSON.stringify({
         model: provider.model,
         messages,
-        temperature,
-        ...(maxTokens ? { max_tokens: maxTokens } : {})
+        ...temperatureParameter,
+        ...tokenLimit
       })
     });
 
@@ -88,8 +96,22 @@ export async function callChat({
       continue;
     }
 
+    let detail = "";
+    try {
+      const data = await response.json();
+      const message = data?.error?.message;
+      if (typeof message === "string") {
+        detail = message
+          .replaceAll(apiKey, "[redacted]")
+          .replace(/[\r\n]+/g, " ")
+          .slice(0, 500);
+      }
+    } catch {
+      detail = "The provider returned an unreadable error response.";
+    }
+
     throw new LlmError(
-      `LLM provider returned HTTP ${status}. Check provider configuration and credentials.`,
+      `LLM provider returned HTTP ${status}${detail ? `: ${detail}` : ". Check provider configuration and credentials."}`,
       { status: status >= 400 && status < 600 ? status : 502, code: "PROVIDER_ERROR" }
     );
   }

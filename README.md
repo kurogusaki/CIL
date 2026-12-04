@@ -12,7 +12,7 @@ See [PROGRESS.md](PROGRESS.md) for completed work and a resumable todo list.
 2. Open `http://127.0.0.1:5173`.
 3. Paste a GitHub repository URL in Projects.
 4. Review the repository summary, draft an optional AI contribution, and edit it to match your work.
-5. Inspect the AI-context preview and choose outputs before finalizing.
+5. Choose which project context AI may use, draft a contribution if desired, and choose outputs before finalizing.
 6. Mark the project finalized when the summary is accurate.
 
 The GitHub reader fetches README, language statistics, file paths, commit messages, and media paths. It does not fetch source files. A read-only token is needed for private repositories.
@@ -24,7 +24,7 @@ Settings lets you edit `config.yaml`; API keys stay in `.env`.
 2. Run `npm install`.
 3. Copy `.env.example` to `.env`.
 4. Configure `MONGODB_URI`.
-5. Add the API key supplied by your friend as `OPENAI_API_KEY`.
+5. Add the active provider's API key to the matching variable in `.env` (the current config uses `GEMINI_API_KEY`).
 6. Run `npm run dev`.
 7. Open `http://127.0.0.1:5173`.
 
@@ -34,12 +34,12 @@ If Atlas is unreachable at startup, the API remains available and retries the da
 
 ## Admin page
 
-The API/database/provider/usage cards are under the password-protected Admin section. Set a unique `ADMIN_PASSWORD` with at least 16 characters in `.env`, then restart the app. The login uses an expiring 12-hour HttpOnly, SameSite cookie, revokes it on sign-out, and limits repeated failed attempts. Sessions are held in memory and reset on server restart. The password itself is never returned to the browser or stored in MongoDB.
+Open `http://127.0.0.1:5173/admin` directly for the password-protected admin page; it is intentionally not linked in the top navigation. Set a unique `ADMIN_PASSWORD` with at least 16 characters in `.env`, then restart the app. The login uses an expiring 12-hour HttpOnly, SameSite cookie, revokes it on sign-out, and limits repeated failed attempts. Sessions are held in memory and reset on server restart. The password itself is never returned to the browser or stored in MongoDB.
 
 ## Safety
 
 - Secrets stay in `.env` and are never returned by API routes.
 - Optional AI contribution drafts use only the repository context enabled in the project’s privacy settings; source files are never sent.
 - The app does not publish or change approved CV content automatically.
-- Ask the key owner to set a spending cap on the friend's OpenAI account.
+- Free provider tiers may have request limits and different data-use terms; review the provider's policy before sending project context.
 

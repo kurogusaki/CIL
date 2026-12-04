@@ -33,24 +33,39 @@ test("admin status is protected and never exposes secrets", async () => {
   const cookie = login.headers["set-cookie"][0].split(";")[0];
   const adminStatus = await request.get("/api/admin/status").set("Cookie", cookie);
   assert.equal(adminStatus.status, 200);
-  assert.equal(adminStatus.body.model, config.llm.providers.openai.model);
+  assert.equal(adminStatus.body.model, config.llm.providers[config.llm.active_provider].model);
   assert.equal(adminStatus.text.includes("do-not-leak"), false);
   assert.equal(adminStatus.text.includes("OPENAI_API_KEY"), false);
 });
 
-test("privacy preview route receives only approved fields", async () => {
-  const app = createApp({ config: loadConfig() });
-  const response = await supertest(app)
-    .post("/api/privacy/preview")
-    .send({
-      readme: "# Test",
-      fileTree: ["README.md"],
-      privateSourceCode: "secret"
-    });
+test("manual MongoDB reconnect is admin-protected and reports connection failures", async () => {
+  let shouldFail = false;
+  let reconnectCalls = 0;
+  const app = createApp({
+    config: loadConfig(),
+    adminAuth: createAdminAuth({ passwordProvider: () => "test-admin-password-123" }),
+    reconnectDatabase: async () => {
+      reconnectCalls += 1;
+      if (shouldFail) throw new Error("MongoDB reconnection failed (MongooseServerSelectionError).");
+    }
+  });
+  const request = supertest(app);
 
-  assert.equal(response.status, 200);
-  assert.equal(response.body.payload.readme, "# Test");
-  assert.equal("privateSourceCode" in response.body.payload, false);
+  const unauthenticated = await request.post("/api/admin/database/reconnect");
+  assert.equal(unauthenticated.status, 401);
+  assert.equal(reconnectCalls, 0);
+
+  const login = await request.post("/api/admin/login").send({ password: "test-admin-password-123" });
+  const cookie = login.headers["set-cookie"][0].split(";")[0];
+  const connected = await request.post("/api/admin/database/reconnect").set("Cookie", cookie);
+  assert.equal(connected.status, 200);
+  assert.equal(connected.body.database, "connected");
+  assert.equal(reconnectCalls, 1);
+
+  shouldFail = true;
+  const failed = await request.post("/api/admin/database/reconnect").set("Cookie", cookie);
+  assert.equal(failed.status, 503);
+  assert.match(failed.body.error, /MongooseServerSelectionError/);
 });
 
 test("settings can edit valid config YAML without replacing the file on invalid YAML", async () => {
@@ -66,8 +81,8 @@ test("settings can edit valid config YAML without replacing the file on invalid 
     assert.equal(loaded.body.content, originalContent);
 
     const updatedContent = originalContent.replace(
-      "    - Cybersecurity",
-      "    - Cybersecurity\n    - Product Engineering"
+      /  roles:(\r?\n)/,
+      "$&    - Product Engineering$1"
     );
     const saved = await supertest(app)
       .put("/api/config")

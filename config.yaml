@@ -6,7 +6,6 @@ app:
 targets:
   roles:
     - Software Engineering
-    - Cybersecurity
   locations:
     - Egypt
     - UAE
@@ -15,11 +14,11 @@ targets:
 linkedin:
   language: English
   tone: natural, personal, specific
-  max_emojis: 1
+  max_emojis: 0
 
 llm:
   monthly_request_limit: 100
-  active_provider: openai
+  active_provider: gemini
   providers:
     openai:
       baseUrl: https://api.openai.com/v1
@@ -27,7 +26,7 @@ llm:
       envKey: OPENAI_API_KEY
     gemini:
       baseUrl: https://generativelanguage.googleapis.com/v1beta/openai
-      model: gemini-2.5-flash
+      model: gemini-3.5-flash-lite
       envKey: GEMINI_API_KEY
     groq:
       baseUrl: https://api.groq.com/openai/v1

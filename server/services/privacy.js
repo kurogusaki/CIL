@@ -19,7 +19,3 @@ export function buildPrivacyPayload({
   );
 }
 
-export function previewPrivacyPayload(payload) {
-  return JSON.parse(JSON.stringify(payload));
-}
-

@@ -72,7 +72,7 @@ function repository() {
   };
 }
 
-test("project draft, contribution, AI preview, and finalization API flow", async () => {
+test("project draft, contribution, and finalization API flow", async () => {
   const projectModel = fakeProjectModel();
   const app = createApp({
     config: loadConfig(),
@@ -103,16 +103,6 @@ test("project draft, contribution, AI preview, and finalization API flow", async
       aiContext: { readme: false }
     });
   assert.equal(updated.status, 200);
-
-  const preview = await supertest(app).get(`/api/projects/${ID}/ai-preview`);
-  assert.equal(preview.status, 200);
-  assert.deepEqual(Object.keys(preview.body.payload).sort(), [
-    "commitMessages",
-    "contributionAnswers",
-    "fileTree",
-    "languages"
-  ]);
-  assert.equal(preview.body.payload.readme, undefined);
 
   const finalized = await supertest(app).post(`/api/projects/${ID}/finalize`);
   assert.equal(finalized.status, 202);

@@ -24,6 +24,7 @@ export default function AdminPage() {
   const [authenticated, setAuthenticated] = useState(false);
   const [checking, setChecking] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [reconnecting, setReconnecting] = useState(false);
   const [error, setError] = useState("");
 
   const checkSession = async () => {
@@ -72,6 +73,19 @@ export default function AdminPage() {
       setError("");
     } catch (logoutError) {
       setError(logoutError.message);
+    }
+  };
+
+  const reconnectDatabase = async () => {
+    setReconnecting(true);
+    setError("");
+    try {
+      await requestJson("/api/admin/database/reconnect", { method: "POST" });
+      await checkSession();
+    } catch (reconnectError) {
+      setError(reconnectError.message);
+    } finally {
+      setReconnecting(false);
     }
   };
 
@@ -158,6 +172,21 @@ export default function AdminPage() {
                   tone={status.githubConfigured ? "good" : "warning"}
                 />
               </section>
+              <div className="row admin-database-actions">
+                <button
+                  className="secondary-button"
+                  type="button"
+                  onClick={reconnectDatabase}
+                  disabled={reconnecting || status.database === "connecting"}
+                >
+                  {reconnecting ? "Reconnecting…" : "Reconnect MongoDB"}
+                </button>
+                <span className="field-hint" aria-live="polite">
+                  {status.database === "connected"
+                    ? "Database is connected."
+                    : "Start a connection attempt now instead of waiting for the retry interval."}
+                </span>
+              </div>
             </>
           )}
           {error && <p className="inline-error" role="alert">{error}</p>}

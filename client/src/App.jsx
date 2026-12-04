@@ -12,8 +12,7 @@ const links = [
   ["/", "Queue"],
   ["/projects", "Projects"],
   ["/cv", "CV"],
-  ["/posts", "Posts"],
-  ["/admin", "Admin"]
+  ["/posts", "Posts"]
 ];
 
 function Layout() {

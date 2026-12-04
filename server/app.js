@@ -5,7 +5,7 @@ import path from "node:path";
 import YAML from "yaml";
 import { loadConfig } from "./config.js";
 import { callChat, getProviderConfig, LlmError } from "./services/llm.js";
-import { buildPrivacyPayload, previewPrivacyPayload } from "./services/privacy.js";
+import { buildPrivacyPayload } from "./services/privacy.js";
 import { UsageGuard } from "./services/usageGuard.js";
 import Project from "./models/Project.js";
 import { GitHubError, readGitHubRepository } from "./services/githubReader.js";
@@ -139,7 +139,8 @@ export function createApp({
   githubReader = readGitHubRepository,
   chat = callChat,
   projectEvents = createProjectEventHub(),
-  adminAuth = createAdminAuth()
+  adminAuth = createAdminAuth(),
+  reconnectDatabase
 } = {}) {
   const app = express();
   app.disable("x-powered-by");
@@ -211,6 +212,30 @@ export function createApp({
     }
   });
 
+  app.post("/api/admin/database/reconnect", async (req, res) => {
+    if (!adminAuth.isAuthenticated(req)) {
+      return res.status(401).json({
+        error: "Sign in to reconnect MongoDB.",
+        code: "ADMIN_AUTH_REQUIRED"
+      });
+    }
+    if (!reconnectDatabase) {
+      return res.status(503).json({
+        error: "Manual MongoDB reconnection is unavailable.",
+        code: "DATABASE_RECONNECT_UNAVAILABLE"
+      });
+    }
+    try {
+      await reconnectDatabase();
+      res.json({ database: "connected" });
+    } catch (error) {
+      res.status(503).json({
+        error: error.message || "MongoDB reconnection failed.",
+        code: "DATABASE_RECONNECT_FAILED"
+      });
+    }
+  });
+
   app.get("/api/settings/status", (_req, res) => {
     res.status(404).json({
       error: "This status route has moved to the password-protected admin page.",
@@ -249,11 +274,6 @@ export function createApp({
     }
   });
 
-  app.post("/api/privacy/preview", (req, res) => {
-    const payload = buildPrivacyPayload(req.body || {});
-    res.json({ payload: previewPrivacyPayload(payload) });
-  });
-
   app.get("/api/projects", async (_req, res, next) => {
     if (requireDatabase(res)) return;
     try {
@@ -290,23 +310,6 @@ export function createApp({
         }
       });
       res.status(201).json({ project: plainDocument(project) });
-    } catch (error) {
-      next(error);
-    }
-  });
-
-  app.get("/api/projects/:id/ai-preview", async (req, res, next) => {
-    if (requireDatabase(res)) return;
-    try {
-      if (!mongoose.isValidObjectId(req.params.id)) {
-        throw new ProjectApiError("Project not found.", 404, "PROJECT_NOT_FOUND");
-      }
-      const project = await projectModel.findById(req.params.id);
-      if (!project) {
-        throw new ProjectApiError("Project not found.", 404, "PROJECT_NOT_FOUND");
-      }
-      const payload = projectAiPayload(plainDocument(project));
-      res.json({ payload });
     } catch (error) {
       next(error);
     }

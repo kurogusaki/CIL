@@ -45,8 +45,8 @@ button, a { touch-action: manipulation; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 
 /* glass surfaces */
-.topbar, .block, .status-card, .admin-login-card, .repo-form, .project-list-item, .project-step-panel,
-.project-empty, .hero, .readme-preview, .privacy-preview, .proposal-card, .toast, .payload-preview {
+.topbar, .block, .status-card, .admin-login-card, .repo-form, .project-list-item, .project-step-panel, .confirm-dialog,
+.project-empty, .hero, .readme-preview, .privacy-options-panel, .proposal-card, .toast {
   background: var(--glass);
   -webkit-backdrop-filter: var(--blur);
   backdrop-filter: var(--blur);
@@ -54,8 +54,8 @@ button, a { touch-action: manipulation; }
   box-shadow: var(--shadow);
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .topbar, .block, .status-card, .admin-login-card, .repo-form, .project-list-item, .project-step-panel,
-  .project-empty, .hero, .readme-preview, .privacy-preview, .proposal-card, .toast, .payload-preview { background: var(--glass-strong); }
+  .topbar, .block, .status-card, .admin-login-card, .repo-form, .project-list-item, .project-step-panel, .confirm-dialog,
+  .project-empty, .hero, .readme-preview, .privacy-options-panel, .proposal-card, .toast { background: var(--glass-strong); }
 }
 
 .skip-link { position: fixed; left: 12px; top: -100px; z-index: 100; padding: 10px 14px; border-radius: 12px; background: var(--accent); color: var(--on-accent); }
@@ -157,12 +157,16 @@ textarea { resize: vertical; }
 .compact-list { margin: 0; padding-left: 18px; font-size: 0.9rem; overflow-wrap: anywhere; }
 .file-tree-list { list-style: none; padding-left: 0; font-family: "Cascadia Mono", Consolas, monospace; }
 pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 260px; overflow: auto; font-family: "Cascadia Mono", Consolas, monospace; font-size: 0.85rem; }
-.payload-preview { margin-top: 14px; padding: 14px; border-radius: 16px; }
+.dialog-backdrop { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px; background: rgba(5, 2, 25, 0.62); }
+.confirm-dialog { width: min(460px, 100%); padding: 24px; border-radius: var(--radius); background: var(--glass-strong); }
+.confirm-dialog p { margin: 0; color: var(--mid); }
+.dialog-actions { justify-content: flex-end; margin-bottom: 0; }
+.dialog-danger { background: var(--bad); color: #1b1200; }
 .readme-preview { margin-top: 18px; padding: 16px; }
 .output-options { display: grid; gap: 10px; margin: 14px 0; }
 .output-choice { display: flex; gap: 12px; align-items: flex-start; margin: 0; padding: 12px 16px; border-radius: 16px; border: 1px solid var(--glass-line); background: var(--glass); cursor: pointer; }
 .output-choice small { display: block; color: var(--mid); font-weight: 400; }
-.privacy-preview { padding: 18px; }
+.privacy-options-panel { padding: 18px; }
 .privacy-heading { display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
 .privacy-options { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 10px; }
 .privacy-options label { display: flex; gap: 8px; align-items: center; margin: 0; font-weight: 500; }

@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { requestJson } from "../api.js";
 
-const EMPHASES = [["software", "Software Engineering"], ["cyber", "Cybersecurity"]];
-
 function Reasons({ reasons }) {
   return (
     <ul className="compact-list">
@@ -14,7 +12,7 @@ function Reasons({ reasons }) {
 }
 
 export default function Cv() {
-  const [emphasis, setEmphasis] = useState("software");
+  const emphasis = "software";
   const [base, setBase] = useState(null);
   const [finalized, setFinalized] = useState([]);
   const [proposals, setProposals] = useState([]);
@@ -62,6 +60,7 @@ export default function Cv() {
   };
 
   const checkFit = async (projectId) => {
+    setEvaluation(null);
     const data = await call("/api/cv/proposals", { projectId, emphasis });
     if (data) { setEvaluation(data.evaluation); load(); }
   };
@@ -84,18 +83,6 @@ export default function Cv() {
       </div>
 
       {error && <p className="inline-error" role="alert">{error}</p>}
-
-      <section className="block">
-        <h2>Emphasis</h2>
-        <div className="row" role="group" aria-label="CV emphasis">
-          {EMPHASES.map(([value, label]) => (
-            <button key={value} className="btn" type="button" aria-pressed={emphasis === value} onClick={() => setEmphasis(value)}>{label}</button>
-          ))}
-        </div>
-        {base?.cyberGap && (
-          <p className="gap-note" role="status">No project on your CV shows security work yet. A security project may strengthen this emphasis.</p>
-        )}
-      </section>
 
       <section className="block">
         <h2>On your CV now</h2>
@@ -145,9 +132,18 @@ export default function Cv() {
             })}
           </ul>
         )}
-        {evaluation && (
+        {evaluation && !evaluation.shouldSwap && (
           <div className="proposal-card">
-            <h3>{evaluation.shouldSwap ? "Swap suggested" : "No swap suggested"}</h3>
+            <div className="row-between">
+              <h3>No swap suggested</h3>
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={() => setEvaluation(null)}
+              >
+                Close
+              </button>
+            </div>
             <p>{evaluation.summary}</p>
             <Reasons reasons={evaluation.candidate.reasons} />
           </div>
