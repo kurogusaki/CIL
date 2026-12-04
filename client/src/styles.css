@@ -46,7 +46,7 @@ button, a { touch-action: manipulation; }
 
 /* glass surfaces */
 .topbar, .block, .status-card, .admin-login-card, .repo-form, .project-list-item, .project-step-panel, .confirm-dialog,
-.project-empty, .hero, .readme-preview, .privacy-options-panel, .proposal-card, .toast {
+.project-empty, .hero, .readme-preview, .privacy-options-panel, .proposal-card, .version-change-block, .toast {
   background: var(--glass);
   -webkit-backdrop-filter: var(--blur);
   backdrop-filter: var(--blur);
@@ -55,7 +55,7 @@ button, a { touch-action: manipulation; }
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .topbar, .block, .status-card, .admin-login-card, .repo-form, .project-list-item, .project-step-panel, .confirm-dialog,
-  .project-empty, .hero, .readme-preview, .privacy-options-panel, .proposal-card, .toast { background: var(--glass-strong); }
+  .project-empty, .hero, .readme-preview, .privacy-options-panel, .proposal-card, .version-change-block, .toast { background: var(--glass-strong); }
 }
 
 .skip-link { position: fixed; left: 12px; top: -100px; z-index: 100; padding: 10px 14px; border-radius: 12px; background: var(--accent); color: var(--on-accent); }
@@ -93,6 +93,14 @@ h4 { margin: 0 0 6px; }
 
 .block, .project-step-panel, .repo-form, .proposal-card, .readme-preview, .privacy-preview { margin-top: 20px; padding: 22px; border-radius: var(--radius); }
 .proposal-card { margin-top: 14px; padding: 16px; }
+.version-history-list { display: grid; gap: 8px; margin-top: 12px; }
+.version-change-block { display: grid; justify-items: start; gap: 5px; padding: 10px 12px; border: 1px solid var(--glass-line); border-radius: 14px; }
+.version-change-lines { display: grid; gap: 2px; min-width: 0; }
+.version-change-line { font-size: 0.88rem; line-height: 1.35; overflow-wrap: anywhere; }
+.version-change-added { color: var(--accent); }
+.version-change-removed { color: var(--bad); }
+.version-revert-button { padding: 4px 10px; border: 1px solid var(--glass-line); border-radius: 999px; background: var(--glass-strong); color: var(--ink); font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+.version-revert-button:hover { border-color: var(--accent); }
 .block p { max-width: 64ch; margin-bottom: 12px; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 .row-between { display: flex; justify-content: space-between; align-items: center; gap: 12px; }

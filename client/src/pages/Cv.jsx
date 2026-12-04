@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { requestJson } from "../api.js";
+import ConfirmDialog from "../components/ConfirmDialog.jsx";
 
 function Reasons({ reasons }) {
   return (
@@ -11,6 +12,14 @@ function Reasons({ reasons }) {
   );
 }
 
+function versionChanges(changes = []) {
+  const rows = Array.isArray(changes) ? changes : [];
+  return {
+    added: rows.filter((change) => change.type === "add").map((change) => change.text),
+    removed: rows.filter((change) => change.type === "remove").map((change) => change.text)
+  };
+}
+
 export default function Cv() {
   const emphasis = "software";
   const [base, setBase] = useState(null);
@@ -19,6 +28,8 @@ export default function Cv() {
   const [versions, setVersions] = useState([]);
   const [evaluation, setEvaluation] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [confirmation, setConfirmation] = useState(null);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
@@ -73,13 +84,52 @@ export default function Cv() {
     if (await call(`/api/cv/proposals/${id}/decision`, { decision })) load();
   };
 
+  const revertVersion = async (version) => {
+    if (await call(`/api/cv/versions/${version._id}/revert`, {})) load();
+  };
+
+  const downloadCvPdf = async () => {
+    setDownloadingPdf(true);
+    setError("");
+    try {
+      const response = await fetch("/api/cv/download");
+      if (!response.ok) {
+        let data = {};
+        try {
+          data = await response.json();
+        } catch {
+          data = {};
+        }
+        throw new Error(data.error || "The CV PDF could not be generated.");
+      }
+
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "career-cv.pdf";
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (downloadError) {
+      setError(downloadError.message);
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
+
   const pending = proposals.filter((p) => p.status === "pending");
 
   return (
     <>
-      <div className="page-head">
-        <h1>CV</h1>
-        <p>Choose which finalized projects appear on your CV. Fit suggestions are optional and never change it without your approval.</p>
+      <div className="page-head row-between">
+        <div>
+          <h1>CV</h1>
+          <p>Choose which finalized projects appear on your CV. Fit suggestions are optional and never change it without your approval.</p>
+        </div>
+        <button className="primary-button" type="button" onClick={downloadCvPdf} disabled={downloadingPdf}>
+          {downloadingPdf ? "Preparing PDF…" : "Download CV PDF"}
+        </button>
       </div>
 
       {error && <p className="inline-error" role="alert">{error}</p>}
@@ -167,21 +217,49 @@ export default function Cv() {
 
       <section className="block">
         <h2>Version history</h2>
-        {versions.length === 0 ? <p>No approved versions yet. Your base CV is the starting point.</p> : versions.map((v) => (
-          <div className="proposal-card" key={v._id}>
-            <h3>{v.label} ({v.emphasis})</h3>
-            <ul className="diff-list">
-              {(v.diffFromPrevious || []).map((line, index) => (
-                <li key={index} className={`diff-${line.type}`}>
-                  <span aria-hidden="true">{line.type === "add" ? "+" : line.type === "remove" ? "-" : " "}</span>
-                  <span className="sr-only">{line.type}: </span>{line.text}
-                </li>
-              ))}
-            </ul>
+        {versions.length === 0 ? <p>No approved versions yet. Your base CV is the starting point.</p> : (
+          <div className="version-history-list">
+            {versions.map((v) => {
+              const changes = versionChanges(v.diffFromPrevious);
+              return (
+                <div className="version-change-block" key={v._id}>
+                  <div className="version-change-lines">
+                    {changes.added.map((name, index) => (
+                      <span className="version-change-line version-change-added" key={`add-${index}`}>+ {name}</span>
+                    ))}
+                    {changes.removed.map((name, index) => (
+                      <span className="version-change-line version-change-removed" key={`remove-${index}`}>- {name}</span>
+                    ))}
+                  </div>
+                  <button
+                    className="version-revert-button"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setConfirmation({
+                      title: "Revert to this CV version?",
+                      message: `This will replace the current CV with "${v.label}". A new history entry will be created.`,
+                      confirmLabel: "Revert CV",
+                      danger: true,
+                      onConfirm: () => {
+                        setConfirmation(null);
+                        void revertVersion(v);
+                      }
+                    })}
+                  >
+                    Revert
+                  </button>
+                </div>
+              );
+            })}
           </div>
-        ))}
-        <p className="field-hint">PDF export and the side-by-side PDF preview arrive once the LaTeX source is in place.</p>
+        )}
       </section>
+      {confirmation && (
+        <ConfirmDialog
+          {...confirmation}
+          onCancel={() => setConfirmation(null)}
+        />
+      )}
     </>
   );
 }

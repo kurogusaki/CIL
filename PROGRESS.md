@@ -43,15 +43,13 @@ Built:
 - [x] `server/services/fitScore.js`: explainable fit score (keywords, stack, contribution, results, material) for Software Engineering or Cybersecurity emphasis, swap proposal with margin, Cybersecurity-gap detection and bonus.
 - [x] `server/services/factCheck.js`: checks numbers and technology terms in a bullet against README, commits and your answers; returns evidence or flags the claim.
 - [x] `server/services/diff.js`, models `Proposal` and `CvVersion`, `server/data/baseCv.js` (the 4 current CV projects).
-- [x] `server/routes/cv.js` (`/api/cv/base`, `/proposals`, `/proposals/:id/decision`, `/versions`) and the `/cv` page (emphasis switch, scores with reasons, gap notice, check fit, approve/reject, version history with diffs).
+- [x] `server/routes/cv.js` (mounted at `/api/cv`; base, proposals, version restore, and PDF download) and the `/cv` page (scores, fit checks, approvals, compact added/removed history, confirmed restore, and PDF download).
+- [x] Full master CV profile, education, skills, languages, and detailed project bullets in the PDF; personal details are stored in the ignored local `data/cv-profile.json`.
 - [x] Tests: 10 new, passing (fit score, fact check, diff).
 
 Still to do in Phase 4:
-- [ ] Mount the router in `server/app.js`: `import { createCvRouter } from "./routes/cv.js";` and `app.use("/api/cv", createCvRouter());` before the `/api/events` route.
-- [ ] Master CV: needs the LaTeX source in `data/base_cv/`, then PDF compile on Windows (MiKTeX or Tectonic) and an HTML-to-PDF fallback.
 - [ ] LLM rewrite of the CV entry (privacy preview and usage guard first), then run `factCheck` on every bullet.
-- [ ] Fact-check view in the UI, side-by-side diff with PDF preview, and Software Engineering vs Cybersecurity content switch.
-- [ ] Tests for the cv routes (needs `npm install`).
+- [ ] Fact-check view in the UI and side-by-side diff with PDF preview.
 
 ## Remaining phases
 

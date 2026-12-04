@@ -17,6 +17,7 @@ See [PROGRESS.md](PROGRESS.md) for completed work and a resumable todo list.
 
 The GitHub reader fetches README, language statistics, file paths, commit messages, and media paths. It does not fetch source files. A read-only token is needed for private repositories.
 Settings lets you edit `config.yaml`; API keys stay in `.env`.
+The CV page downloads a formatted CV containing your profile, education, selected projects, skills, and languages, and lets you restore a prior saved version. Personal details live in the ignored `data/cv-profile.json` file and are not committed.
 
 ## First run
 
@@ -25,8 +26,9 @@ Settings lets you edit `config.yaml`; API keys stay in `.env`.
 3. Copy `.env.example` to `.env`.
 4. Configure `MONGODB_URI`.
 5. Add the active provider's API key to the matching variable in `.env` (the current config uses `GEMINI_API_KEY`).
-6. Run `npm run dev`.
-7. Open `http://127.0.0.1:5173`.
+6. If `data/cv-profile.json` does not exist, copy `server/data/cv-profile.example.json` to that path and fill in your CV details.
+7. Run `npm run dev`.
+8. Open `http://127.0.0.1:5173`.
 
 The Express API runs on `http://127.0.0.1:3001`.
 It binds to `127.0.0.1` only.
